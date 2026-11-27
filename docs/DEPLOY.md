@@ -266,7 +266,22 @@ How it works:
 The server can report what's going on: rooms (in lobby, playing, paused, over; active in the last 15 minutes and
 24 hours), games in progress against a bot or a person, connected TVs, players and spectators, and lifetime counters
 (games started and how they ended, moves, bingos, connections, server-voice and definition requests, and how often
-each rate limit turned someone away). It reports counts only: no room codes, keys or player names.
+each rate limit turned someone away). The public report (`/api/stats`) has counts only: no room codes, keys or
+player names.
+
+The admin port also has a **stats page**: open `/stats` there in a browser for a live view in the game's look
+(Midnight by default, or any theme). It updates every 5 seconds and shows:
+
+- each room with someone connected: the players, scores, clocks, whose turn it is, the bag, the last move, and
+  how many TVs, phones and watchers are connected;
+- a chart of games, players and TVs over the last 24 hours or 7 days (one sample every 5 minutes, kept in
+  `data/rooms/stats/history.json`);
+- the other rooms, the lifetime totals (with what changed since the last restart), the server's health and which
+  features are on.
+
+Because it names players and rooms, it's only on the admin port, never on the game site. It never shows join
+keys or seat tokens. Add `?format=json` for the same data as JSON. curl and scripts get JSON by default, since
+they don't ask for HTML.
 
 Lifetime counters are saved every 30 seconds and on shutdown in `data/rooms/stats/counters.json`, so they survive
 restarts and upgrades (and, with Docker, live in the existing rooms volume). `sinceRestart` in the report shows the
@@ -282,7 +297,7 @@ curl -s localhost:8421/stats | jq
 ssh -L 8421:localhost:8421 your-server   # then open http://localhost:8421/stats on your computer
 ```
 
-The listener is separate from the game's and has only `/stats`. Keep it on `127.0.0.1`: anyone who can reach the
+The listener is separate from the game's and has only `/stats` (and the files its page uses). Keep it on `127.0.0.1`: anyone who can reach the
 port can read it. With Docker, the address inside the container must be `0.0.0.0:8421`; publish it to the host's
 loopback only (`ports: ["127.0.0.1:8421:8421"]`), never to the network.
 

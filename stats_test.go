@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
+	"time"
 )
 
 func resetStats(t *testing.T) {
@@ -107,5 +109,78 @@ func TestPublicStatsToken(t *testing.T) {
 		if c.code == 200 && !strings.Contains(rec.Body.String(), `"lifetime"`) {
 			t.Error("no report in the response")
 		}
+	}
+}
+
+func TestAdminStatsPage(t *testing.T) {
+	resetStats(t)
+	r := newTestRoom(t)
+	defer func() { roomsMu.Lock(); delete(rooms, r.Code); roomsMu.Unlock() }()
+	r.mu.Lock()
+	r.seats[0] = &Seat{Name: "Alex", Token: newSecret()}
+	r.seats[1] = &Seat{Name: "HastyBot", Bot: true, Level: "better"}
+	r.clients[&Client{role: "tv", seat: -1}] = true
+	tok := r.seats[0].Token
+	r.mu.Unlock()
+	web := fstest.MapFS{"stats.html": {Data: []byte("<h1>stats page</h1>")}, "static/stats.js": {Data: []byte("//js")}}
+	h := adminHandler(web)
+	get := func(path, accept string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	// A browser gets the page; curl and ?format=json get JSON.
+	if rec := get("/stats", "text/html,application/xhtml+xml"); !strings.Contains(rec.Body.String(), "stats page") || rec.Header().Get("Content-Security-Policy") == "" {
+		t.Errorf("browser: %q", rec.Body.String())
+	}
+	if rec := get("/static/stats.js", ""); rec.Body.String() != "//js" {
+		t.Errorf("static: %d %q", rec.Code, rec.Body.String())
+	}
+	for _, c := range [][2]string{{"/stats", "*/*"}, {"/stats?format=json", "text/html"}, {"/stats?json", "text/html"}} {
+		rec := get(c[0], c[1])
+		var rep struct {
+			Rooms   []statsRoom    `json:"rooms"`
+			History map[string]any `json:"history"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &rep); err != nil {
+			t.Fatalf("%s (%s): not JSON: %v", c[0], c[1], err)
+		}
+		var got *statsRoom
+		for i := range rep.Rooms {
+			if rep.Rooms[i].Code == r.Code {
+				got = &rep.Rooms[i]
+			}
+		}
+		if got == nil || got.Seats[0] == nil || got.Seats[0].Name != "Alex" || got.Seats[1].Level != "BetterBot" || got.TVs != 1 || got.Phase != "lobby" {
+			t.Fatalf("room in the admin report: %+v", got)
+		}
+		if s := rec.Body.String(); strings.Contains(s, r.JoinKey) || strings.Contains(s, r.TVKey) || strings.Contains(s, tok) {
+			t.Error("admin report leaks a key or seat token")
+		}
+		if rep.History == nil {
+			t.Error("no history")
+		}
+	}
+}
+
+func TestStatsHistory(t *testing.T) {
+	dir := t.TempDir()
+	statsHist.mu.Lock()
+	statsHist.path, statsHist.pts = filepath.Join(dir, "history.json"), nil
+	statsHist.mu.Unlock()
+	t.Cleanup(func() { statsHist.mu.Lock(); statsHist.path, statsHist.pts = "", nil; statsHist.mu.Unlock() })
+	now := time.Now()
+	sampleHistory(now.Add(-8 * 24 * time.Hour)) // old: dropped by the next sample
+	sampleHistory(now)
+	if p := statsHistory(); len(p) != 1 || p[0].T != now.Unix() {
+		t.Fatalf("history: %+v", p)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "history.json"))
+	if err != nil || !strings.Contains(string(b), `"t":`) {
+		t.Errorf("history file: %v %q", err, b)
 	}
 }

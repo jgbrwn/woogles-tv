@@ -22,6 +22,7 @@
 | `analysis.go` | Post-game review: Macondo's game analyser run by one background worker (a queue, one game at a time), results saved with the game, the walkthrough state (who drives, which move, the idle prompt) sent with the room state, private look-backs at an earlier game while a new one is on, the last 5 finished games kept per room, and GCG export (`/api/gcg`) |
 | `music.go` | Optional background music: the station list (`WT_MUSIC_STREAMS`), their hosts in the CSP, and "now playing" read from each stream's ICY metadata (`/api/music/now`, `/api/music/cover`). The TV plays the stream itself |
 | `stats.go` | Optional stats: rooms, games and connections right now, plus lifetime counters saved in `data/rooms/stats/`; served on a local admin port and/or a token-protected `/api/stats` |
+| `statspage.go` | The admin port's stats page (`web/stats.html`, `static/stats.js`) and its JSON: every room's players, scores and clocks, plus a week of activity history |
 | `security.go` | Token-bucket rate limits, client IP, security headers / CSP |
 | `demo.go` | `-demo N`: seeds a game in progress for screenshots and trying the UI |
 | `web/` | Pages (`index.html` home, `tv.html`, `play.html` phone, `app.html` APK page), `static/*.js|css`, PWA manifest + service worker |

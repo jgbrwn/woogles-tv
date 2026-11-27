@@ -337,7 +337,7 @@ func main() {
 	initAnalysis()
 	go reapRooms()
 	go clockWatch()
-	startAdmin(*admin)
+	startAdmin(*admin, sub)
 	// Save the lifetime counters on the way out (systemd and Docker stop with SIGTERM). Set up only now: a stop
 	// during startup must not save counters that were never loaded.
 	sig := make(chan os.Signal, 1)

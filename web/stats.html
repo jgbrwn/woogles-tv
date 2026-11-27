@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Woogles-TV stats</title>
+<link rel="icon" href="/static/wtv2-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/stats.css">
+<script src="/static/stats.js" defer></script>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<main>
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><span class="w">W</span>oogles<span class="tv">-TV</span><img class="appIcon" src="/static/wtv2-icon.svg" alt=""></div>
+      <div class="eyebrow">Server stats · private admin page</div>
+    </div>
+    <div class="controls">
+      <span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
+      <button class="ctl" id="pause" type="button">Pause</button>
+      <label class="ctl sel">Theme <select id="theme"></select></label>
+      <a class="ctl" id="jsonLink" href="/stats?format=json" target="_blank" rel="noopener">JSON ↗</a>
+    </div>
+  </header>
+
+  <p class="error hidden" id="error" role="alert"></p>
+
+  <section class="kpis" id="kpis" aria-label="Right now"></section>
+
+  <section>
+    <h2>Playing now <span class="hint" id="liveHint"></span></h2>
+    <div class="games" id="games"></div>
+  </section>
+
+  <section>
+    <div class="h2row">
+      <h2>Activity <span class="hint">a sample every 5 minutes · gaps are server downtime</span></h2>
+      <div class="seg" id="range" role="group" aria-label="Time range">
+        <button type="button" data-h="24" class="on">24 hours</button><button type="button" data-h="168">7 days</button>
+      </div>
+    </div>
+    <div class="card chartCard">
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="chart"></div>
+      <div class="tip hidden" id="tip" role="status"></div>
+      <details class="tableView"><summary>Show as a table</summary><div class="tableWrap"><table id="histTable"></table></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2>Other rooms <span class="hint" id="roomsHint"></span></h2>
+    <div class="card tableWrap"><table class="rooms" id="rooms"></table></div>
+    <button class="ctl more hidden" id="moreRooms" type="button"></button>
+  </section>
+
+  <section>
+    <h2>Totals <span class="hint" id="sinceHint"></span></h2>
+    <div class="groups" id="totals"></div>
+  </section>
+
+  <section class="two">
+    <div><h2>Server</h2><div class="card facts" id="server"></div></div>
+    <div><h2>Features</h2><div class="card facts" id="features"></div></div>
+  </section>
+
+  <footer>
+    This page is served on the admin listener (<code>WT_ADMIN_ADDR</code>), never on the game site. It shows player
+    names and room codes, but no join keys. Add <code>?format=json</code> to the address for the same data as JSON
+    (curl and scripts get JSON by default). Counters are kept across restarts in <code>rooms/stats/</code>.
+  </footer>
+</main>
+</body>
+</html>

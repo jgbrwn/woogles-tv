@@ -10,11 +10,13 @@ package main
 //   - WT_STATS_TOKEN=<random, 24+ characters>: GET /api/stats on the public site, with
 //     "Authorization: Bearer <token>". Without the token setting the route doesn't exist (404).
 //
-// Only counts are reported: no room codes, keys or player names.
+// The public report has only counts: no room codes, keys or player names. The admin listener also lists the rooms
+// and keeps a week of activity history (statspage.go).
 
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -103,6 +105,10 @@ func eachCounter(c *counters, f func(string, *atomic.Int64)) {
 	f("limitTTS", &c.LimitTTS)
 	f("limitDefine", &c.LimitDefine)
 	f("limitMessages", &c.LimitMessages)
+	f("limitReview", &c.LimitReview)
+	f("reviews", &c.Reviews)
+	f("reviewMoves", &c.ReviewMoves)
+	f("gcgDownloads", &c.GCGDownloads)
 	f("peakClients", &c.PeakClients)
 	f("peakRooms", &c.PeakRooms)
 }
@@ -134,6 +140,7 @@ func loadStats(roomsDir string) {
 	}
 	stats.atStart = stats.snapshot()
 	stats.lastSave = stats.atStart
+	loadHistory(dir)
 	go func() {
 		for range time.Tick(30 * time.Second) {
 			saveStats()
@@ -225,28 +232,30 @@ func buildVersion() string {
 	return "unknown"
 }
 
-func statsReport() map[string]any {
-	type nowCounts struct {
-		Rooms        int `json:"rooms"`
-		RoomLimit    int `json:"roomLimit"`
-		Lobby        int `json:"lobby"`
-		Playing      int `json:"playing"`
-		Paused       int `json:"paused"` // also counted in playing
-		Over         int `json:"over"`
-		VsBot        int `json:"vsBot"`        // games in progress against a bot
-		VsPerson     int `json:"vsPerson"`     // games in progress between two people
-		Active15m    int `json:"active15m"`    // rooms used in the last 15 minutes
-		Active24h    int `json:"active24h"`    //
-		WithTV       int `json:"withTV"`       // rooms with a TV connected
-		Clients      int `json:"clients"`      // connections right now
-		TVs          int `json:"tvs"`          //
-		Players      int `json:"players"`      // phones in a seat
-		Spectators   int `json:"spectators"`   // phones watching
-		WithPlayers  int `json:"withPlayers"`  // rooms with a phone in a seat connected
-		RoomsOnDisk  int `json:"roomsOnDisk"`  //
-		ConnSinceRun int `json:"connSinceRun"` // connections opened since this process started
-	}
-	var n nowCounts
+// statsNow: what's happening right now, as counts.
+type statsNow struct {
+	Rooms        int `json:"rooms"`
+	RoomLimit    int `json:"roomLimit"`
+	Lobby        int `json:"lobby"`
+	Playing      int `json:"playing"`
+	Paused       int `json:"paused"` // also counted in playing
+	Over         int `json:"over"`
+	VsBot        int `json:"vsBot"`        // games in progress against a bot
+	VsPerson     int `json:"vsPerson"`     // games in progress between two people
+	Active15m    int `json:"active15m"`    // rooms used in the last 15 minutes
+	Active24h    int `json:"active24h"`    //
+	WithTV       int `json:"withTV"`       // rooms with a TV connected
+	Clients      int `json:"clients"`      // connections right now
+	TVs          int `json:"tvs"`          //
+	Players      int `json:"players"`      // phones in a seat
+	Spectators   int `json:"spectators"`   // phones watching
+	WithPlayers  int `json:"withPlayers"`  // rooms with a phone in a seat connected
+	RoomsOnDisk  int `json:"roomsOnDisk"`  //
+	ConnSinceRun int `json:"connSinceRun"` // connections opened since this process started
+}
+
+func statsNowCounts() statsNow {
+	var n statsNow
 	n.RoomLimit = maxRooms
 	roomsMu.Lock()
 	list := make([]*Room, 0, len(rooms))
@@ -313,7 +322,11 @@ func statsReport() map[string]any {
 			n.RoomsOnDisk = len(m)
 		}
 	}
+	return n
+}
 
+func statsReport() map[string]any {
+	n := statsNowCounts()
 	life := stats.snapshot()
 	run := map[string]int64{}
 	for k, v := range life {
@@ -392,15 +405,13 @@ func publicStatsHandler() http.HandlerFunc {
 	}
 }
 
-// startAdmin serves GET /stats on a separate listener, meant for a local address such as 127.0.0.1:8421.
-func startAdmin(addr string) {
+// startAdmin serves GET /stats (a page, or JSON: statspage.go) on a separate listener, meant for a local address
+// such as 127.0.0.1:8421.
+func startAdmin(addr string, web fs.FS) {
 	if addr == "" {
 		return
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /stats", serveStats)
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/stats", http.StatusFound) })
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: adminHandler(web), ReadHeaderTimeout: 10 * time.Second}
 	if h, _, err := net.SplitHostPort(addr); err == nil && (h == "" || h == "0.0.0.0" || h == "::") {
 		slog.Warn("admin: listening on all interfaces; anyone who can reach this port can read the stats", "addr", addr)
 	}
