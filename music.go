@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -271,9 +272,7 @@ var coverClient = &http.Client{
 			if err != nil {
 				return err
 			}
-			ip := net.ParseIP(host)
-			if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-				ip.IsUnspecified() || ip.IsMulticast() {
+			if !publicAddr(host) {
 				return errors.New("cover address is not public")
 			}
 			return nil
@@ -285,6 +284,37 @@ var coverClient = &http.Client{
 		}
 		return nil
 	},
+}
+
+// nonPublic: ranges that are not the public internet beyond what netip's own checks catch: shared address space
+// (carrier NAT, Tailscale), IETF protocol assignments, benchmarking, reserved, documentation, and the IPv6
+// translation prefixes that can carry an IPv4 address inside them.
+var nonPublic = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15",
+		"198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48", "2001:db8::/32",
+		"2002::/16", "2001::/32"} {
+		out = append(out, netip.MustParsePrefix(s))
+	}
+	return out
+}()
+
+// publicAddr: the IP address is on the public internet (not this machine, a private network or a reserved range).
+func publicAddr(host string) bool {
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	if !a.IsGlobalUnicast() || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() {
+		return false
+	}
+	for _, p := range nonPublic {
+		if p.Contains(a) {
+			return false
+		}
+	}
+	return true
 }
 
 func fetchCover(ctx context.Context, link string) ([]byte, string, error) {

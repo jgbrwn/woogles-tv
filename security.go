@@ -3,6 +3,8 @@ package main
 // security.go: rate limiting, client IP detection and HTTP security headers.
 
 import (
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -74,6 +76,49 @@ func (l *ipLimiter) allow(ip string) bool {
 	}
 	l.mu.Unlock()
 	return b.allow()
+}
+
+// connCounter caps the live connections (WebSockets) one IP may hold at once, so nobody can tie up the server's
+// memory with thousands of open sockets. The cap is far above any household or party: a TV, phones and watchers.
+type connCounter struct {
+	mu  sync.Mutex
+	max int
+	n   map[string]int
+}
+
+func newConnCounter(max int) *connCounter { return &connCounter{max: max, n: map[string]int{}} }
+
+func (c *connCounter) acquire(ip string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[ip] >= c.max {
+		return false
+	}
+	c.n[ip]++
+	return true
+}
+
+func (c *connCounter) release(ip string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[ip]--; c.n[ip] <= 0 {
+		delete(c.n, ip)
+	}
+}
+
+// readBodyWithin gives a request d to send its body, so a client can't hold a connection open by trickling one in
+// (the server's ReadHeaderTimeout only covers the headers, and WebSockets need no deadline). Call the returned
+// func when the body has been read: on success it lifts the deadline, which would otherwise cut off a long
+// response (streamed speech); after a failed read it stays, so the connection closes instead of waiting for
+// the rest of the body.
+func readBodyWithin(w http.ResponseWriter, d time.Duration) (done func(err error)) {
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(d))
+	return func(err error) {
+		if err == nil || errors.Is(err, io.EOF) {
+			_ = rc.SetReadDeadline(time.Time{})
+		}
+	}
 }
 
 // clientIP: a reverse proxy (exe.dev, Caddy, nginx) appends the real client IP as the LAST X-Forwarded-For entry

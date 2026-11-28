@@ -51,8 +51,11 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	done := readBodyWithin(w, 15*time.Second)
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	err := json.NewDecoder(r.Body).Decode(v)
+	done(err)
+	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": "bad request"})
 		return false
 	}
@@ -102,6 +105,7 @@ func main() {
 	createLimit := newIPLimiter(20.0/60, 10) // 20 rooms/hour per IP, burst 10
 	joinLimit := newIPLimiter(10, 10)        // 10 code lookups/minute per IP
 	qrLimit := newIPLimiter(60, 30)
+	wsConns := newConnCounter(64) // open WebSockets per IP
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", page("index.html"))
@@ -158,8 +162,11 @@ func main() {
 		}
 		// The body may carry the creating screen's last theme, music and computer speed (RoomLook); none is fine.
 		var look RoomLook
+		done := readBodyWithin(w, 15*time.Second)
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		if err := json.NewDecoder(r.Body).Decode(&look); err != nil && !errors.Is(err, io.EOF) {
+		err := json.NewDecoder(r.Body).Decode(&look)
+		done(err)
+		if err != nil && !errors.Is(err, io.EOF) {
 			writeJSON(w, 400, map[string]string{"error": "bad request"})
 			return
 		}
@@ -269,6 +276,12 @@ func main() {
 			http.Error(w, "forbidden", 403)
 			return
 		}
+		ip := clientIP(r)
+		if !wsConns.acquire(ip) {
+			http.Error(w, "too many connections", 429)
+			return
+		}
+		defer wsConns.release(ip)
 		var origins []string
 		if u, err := url.Parse(baseURL(r)); err == nil {
 			origins = append(origins, u.Host)

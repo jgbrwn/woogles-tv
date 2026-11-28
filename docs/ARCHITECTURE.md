@@ -23,7 +23,7 @@
 | `music.go` | Optional background music: the station list (`WT_MUSIC_STREAMS`), their hosts in the CSP, and "now playing" read from each stream's ICY metadata (`/api/music/now`, `/api/music/cover`). The TV plays the stream itself |
 | `stats.go` | Optional stats: rooms, games and connections right now, plus lifetime counters saved in `data/rooms/stats/`; served on a local admin port and/or a token-protected `/api/stats` |
 | `statspage.go` | The admin port's stats page (`web/stats.html`, `static/stats.js`) and its JSON: every room's players, scores and clocks, plus a week of activity history |
-| `security.go` | Token-bucket rate limits, client IP, security headers / CSP |
+| `security.go` | Token-bucket rate limits, the per-IP connection cap, request-body deadlines, client IP, security headers / CSP |
 | `demo.go` | `-demo N`: seeds a game in progress for screenshots and trying the UI |
 | `web/` | Pages (`index.html` home, `tv.html`, `play.html` phone, `app.html` APK page), `static/*.js|css`, PWA manifest + service worker |
 | `android/` | Android TV launcher (single `MainActivity.java`, built without Gradle) |
@@ -101,7 +101,12 @@ The server is meant to sit on the open internet without accounts.
 - **TV linking** (*Show on TV*) needs a seated player, sends the target TV only *this* room's TV key, never reveals
   anything about the TV's room, is rate limited per room and globally, and asks for confirmation on a TV that is
   mid-game.
-- **Room creation** is limited to 20 rooms per hour per IP, with a cap of 500 rooms.
+- **Room creation** is limited to 20 rooms per hour per IP, with a cap of 500 rooms. A full table makes space by
+  removing the longest-idle room nobody ever used (no seats, no games, no one connected), so empty rooms can't
+  lock everyone out.
+- **Connections:** at most 64 open WebSockets per IP, and request bodies must arrive within 15 seconds.
+- **Names** are stripped of control and invisible formatting characters (zero-width, bidi, byte-order marks) and
+  capped at 16 characters; pages show them as text, never as HTML.
 - **Headers:** strict CSP (`default-src 'self'`; Google's domain only on `/cast`), `X-Frame-Options: DENY`,
   `nosniff`, `no-referrer`, COOP, Permissions-Policy, HSTS behind HTTPS.
 - **WebSockets:** origin-checked, size and rate limited, and per-role authorization on every message. Players can only
@@ -117,4 +122,5 @@ The server is meant to sit on the open internet without accounts.
   configured voices and is rate limited per room and globally. The speech engine listens on localhost only.
 - **Process:** the systemd unit and Docker image run unprivileged with a read-only filesystem, apart from `data/`.
 
-Found a problem? See [SECURITY.md](../SECURITY.md).
+Security passes, what they fixed and what is accepted by design: [SECURITY-REVIEW.md](SECURITY-REVIEW.md). Found a
+problem? See [SECURITY.md](../SECURITY.md).

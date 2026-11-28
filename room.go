@@ -25,6 +25,7 @@ const (
 	maxRooms          = 500
 	maxClientsPerRoom = 16
 	roomIdleTTL       = 72 * time.Hour
+	unusedGrace       = 10 * time.Minute   // a full room table may drop an unused room only after this (evictUnusedLocked)
 	gameIdleTTL       = 7 * 24 * time.Hour // rooms with an unfinished game are kept longer
 	maxOvertime       = 10 * time.Minute   // NASPA: exceeding 10 min of overtime loses the game
 )
@@ -287,7 +288,7 @@ func (l RoomLook) apply(s *Settings) {
 func createRoom(base string, look RoomLook) (*Room, error) {
 	roomsMu.Lock()
 	defer roomsMu.Unlock()
-	if len(rooms) >= maxRooms {
+	if len(rooms) >= maxRooms && !evictUnusedLocked() {
 		return nil, errTooManyRooms
 	}
 	code := newCode()
@@ -304,6 +305,37 @@ func createRoom(base string, look RoomLook) (*Room, error) {
 	r.saveLocked()
 	r.mu.Unlock()
 	return r, nil
+}
+
+// evictUnusedLocked makes space when the room table is full (roomsMu held): it removes the room that has gone
+// longest without use among those nobody ever used (no one connected, no one ever sat down, no game played) and
+// that have been idle at least unusedGrace. Without it, anyone could fill the table with empty rooms (each lasts
+// roomIdleTTL) and no one could start a game. It reports whether it removed one.
+func evictUnusedLocked() bool {
+	var oldest *Room
+	var oldestUsed time.Time
+	for _, r := range rooms {
+		r.mu.Lock()
+		unused := !r.deleted && len(r.clients) == 0 && r.m == nil && r.gameNo == 0 && len(r.games) == 0 &&
+			r.seats[0] == nil && r.seats[1] == nil && time.Since(r.lastUsed) > unusedGrace
+		used := r.lastUsed
+		r.mu.Unlock()
+		if unused && (oldest == nil || used.Before(oldestUsed)) {
+			oldest, oldestUsed = r, used
+		}
+	}
+	if oldest == nil {
+		return false
+	}
+	oldest.mu.Lock()
+	oldest.deleted = true
+	if roomsDir != "" {
+		os.Remove(oldest.file())
+	}
+	oldest.mu.Unlock()
+	delete(rooms, oldest.Code)
+	slog.Info("room table full: removed an unused room to make space", "idle", time.Since(oldestUsed).Round(time.Minute))
+	return true
 }
 
 func getRoom(code string) *Room {
@@ -663,13 +695,16 @@ func (r *Room) winnerLocked() int {
 	return -1
 }
 
+// validName cleans a player's chosen name: no control or invisible formatting characters (zero-width spaces, bidi
+// overrides and isolates, byte-order marks), at most 16 characters, and a default when nothing is left.
 func validName(name string, seat int) string {
-	name = strings.Map(func(r rune) rune {
-		if r < 32 || r == 0x7f || (r >= 0x200b && r <= 0x200f) || (r >= 0x202a && r <= 0x202e) {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 32 || (r >= 0x7f && r <= 0x9f) || (r >= 0x200b && r <= 0x200f) || (r >= 0x202a && r <= 0x202e) ||
+			(r >= 0x2060 && r <= 0x206f) || r == 0xfeff || r == 0x061c || r == 0x180e || r == 0x00ad {
 			return -1
 		}
 		return r
-	}, strings.TrimSpace(name))
+	}, name))
 	if len([]rune(name)) > 16 {
 		name = string([]rune(name)[:16])
 	}
