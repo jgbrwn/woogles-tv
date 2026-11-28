@@ -58,10 +58,10 @@ New tests (`security_test.go`):
 ### For the owner to check from outside
 
 These can't be tested from inside the VM, because the public address doesn't loop back:
-- The exe.dev proxy **replaces** a client-sent `X-Forwarded-Host` and appends to `X-Forwarded-For`. Without
-  `PUBLIC_URL`, the server builds the join links in a room's QR code from `X-Forwarded-Host`, though that only
-  affects the requester's own new room. Setting `PUBLIC_URL=https://woogles-tv.exe.xyz` removes the question
-  entirely.
+- ~~The exe.dev proxy replaces a client-sent `X-Forwarded-Host`.~~ Settled: the author's instance now sets
+  `PUBLIC_URL=https://woogles-tv.exe.xyz` (2026-11-28), so join links, QR codes and the home page's TV address
+  always use it whatever the headers say. WebSockets still accept any page served from the address they connect
+  to; `PUBLIC_URL` only adds an allowed origin and never refuses one. Other deployments: set `PUBLIC_URL` too.
 - Only port 8420 is public; `https://woogles-tv.exe.xyz:8421/stats` asks for an exe.dev login in a private window.
 
 ### Accepted, by design
