@@ -11,6 +11,8 @@ services:
     image: woogles-tv
     restart: unless-stopped
     ports:
+      # Every interface: phones on your network connect straight to it. Behind a reverse proxy on this host, use
+      # "127.0.0.1:8420:8420" instead, so the server can't be reached around the proxy.
       - "8420:8420"
     environment:
       # The URL phones use to reach this server; it is what the QR code on the TV encodes.

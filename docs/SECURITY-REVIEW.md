@@ -64,6 +64,14 @@ These can't be tested from inside the VM, because the public address doesn't loo
   to; `PUBLIC_URL` only adds an allowed origin and never refuses one. Other deployments: set `PUBLIC_URL` too.
 - Only port 8420 is public; `https://woogles-tv.exe.xyz:8421/stats` asks for an exe.dev login in a private window.
 
+### Follow-up: 2026-12-04
+
+- **Listen on localhost only.** The author's instance listened on every interface (`-addr :8420`), so the game
+  was reachable on the VM's own address, around the exe.dev proxy. It now listens on `127.0.0.1:8420`, as the
+  stats port and the speech engine already did. The repo's systemd unit does the same by default (`WT_ADDR`, a
+  new setting). Home-network installs, where phones connect straight to the server, set `WT_ADDR=:8420`
+  ([LOCAL-NETWORK.md](LOCAL-NETWORK.md)).
+
 ### Accepted, by design
 
 - **Taking over a disconnected seat.** Anyone with the join key (the QR code) can take a seat whose phone has

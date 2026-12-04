@@ -42,9 +42,14 @@ sudo chown -R woogles:woogles /opt/woogles-tv/data
 sudo cp ~/woogles-tv.service /etc/systemd/system/
 sudo systemctl edit woogles-tv
 #   [Service]
+#   Environment=WT_ADDR=:8420                            <- listen on the network, not just the Pi itself
 #   Environment=PUBLIC_URL=http://192.168.1.20:8420      <- your Pi's address (see below)
 sudo systemctl enable --now woogles-tv
 ```
+
+The unit listens on the Pi only (`127.0.0.1`) unless told otherwise, because most servers sit behind a proxy.
+Phones and TVs on your network connect to the Pi directly, so `WT_ADDR=:8420` opens it to them. If you use
+Tailscale or a Cloudflare Tunnel instead ([below](#playing-away-from-home)), leave `WT_ADDR` out: they reach it on the Pi.
 
 Or with Docker on the Pi: `git clone … && docker compose up -d` builds an arm64 image with the word lists included.
 

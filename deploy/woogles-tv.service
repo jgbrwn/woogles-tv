@@ -16,8 +16,12 @@ Type=simple
 User=woogles
 Group=woogles
 WorkingDirectory=/opt/woogles-tv
+# Listens on this machine only, for a reverse proxy here (Caddy, nginx, exe.dev, Tailscale serve, a tunnel) to
+# reach. With no proxy, where phones and TVs connect straight to this machine (a home network, docs/LOCAL-NETWORK.md),
+# listen on every interface instead: WT_ADDR=:8420 in the env file below, or in `sudo systemctl edit woogles-tv`.
+Environment=WT_ADDR=127.0.0.1:8420
 # -apk: the Android TV app offered at /app (optional; see docs/DEPLOY.md, "The Android TV app download")
-ExecStart=/opt/woogles-tv/woogles-tv -addr :8420 -data /opt/woogles-tv/data -apk /opt/woogles-tv/woogles-tv.apk
+ExecStart=/opt/woogles-tv/woogles-tv -data /opt/woogles-tv/data -apk /opt/woogles-tv/woogles-tv.apk
 # Optional settings (PUBLIC_URL, definitions, Cast, the announcer's server voice) go in this file; every one is listed
 # with a short explanation in deploy/woogles-tv.env.example:
 #   sudo install -m 600 deploy/woogles-tv.env.example /opt/woogles-tv/woogles-tv.env

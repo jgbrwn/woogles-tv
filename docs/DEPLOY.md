@@ -75,10 +75,13 @@ journalctl -u woogles-tv -f         # logs
 ```
 
 The unit runs the server as an unprivileged user with systemd sandboxing (read-only system, private `/tmp`, no
-capabilities, a memory cap). Only `/opt/woogles-tv/data` is writable.
+capabilities, a memory cap). Only `/opt/woogles-tv/data` is writable. It listens on `127.0.0.1:8420`, this
+machine only, for a reverse proxy on the same machine ([below](#https-and-reverse-proxies)). With no proxy, where
+phones connect straight to the server (a home network), add `WT_ADDR=:8420` to the env file to listen on every
+interface ([LOCAL-NETWORK.md](LOCAL-NETWORK.md)).
 
 To run it on port 80/443 directly instead of behind a proxy, add `AmbientCapabilities=CAP_NET_BIND_SERVICE` and
-change `-addr`. A reverse proxy is usually the better choice (see below).
+set `WT_ADDR=:80`. A reverse proxy is usually the better choice (see below).
 
 **Optional server voice** (needs Docker just for the speech engine; details in [TTS.md](TTS.md)):
 
@@ -104,9 +107,13 @@ time** (so the container works offline), and ships it on `distroless/static` as 
 docker compose up -d                  # uses docker-compose.yml: port 8420, volume for saved games
 # or
 docker build -t woogles-tv .
-docker run -d --name woogles-tv --restart unless-stopped -p 8420:8420 \
+docker run -d --name woogles-tv --restart unless-stopped -p 127.0.0.1:8420:8420 \
   -e PUBLIC_URL=https://games.example.com -v woogles-rooms:/app/data/rooms woogles-tv
 ```
+
+Inside the container the server must listen on every interface (the image does). What's reachable is decided by
+the published port: `127.0.0.1:8420:8420` for a proxy on the same host, as above; plain `8420:8420` (the
+`docker-compose.yml` default) when phones connect straight to it on a home network.
 
 - Only `/app/data/rooms` needs a volume (saved games). Everything else is in the image.
 - The Android TV app download is optional: put `woogles-tv.apk` in `android/out/` and uncomment the `./android/out`
@@ -183,8 +190,8 @@ own proxy appends. If you expose the server directly with no proxy, it uses the 
 
 | Flag / variable | Default | Meaning |
 |---|---|---|
-| `-addr` | `:8420` | Listen address, e.g. `:9000` for another port, or `127.0.0.1:8420` to accept only a local proxy |
-| `PORT` | | If set (Render, Railway, Fly, Cloud Run and Heroku set it for you), the default listen address becomes `:$PORT`. `-addr` still wins |
+| `-addr` / `WT_ADDR` | `:8420` | Listen address: `127.0.0.1:8420` to accept only a proxy on the same machine (the systemd unit's setting), `:8420` for every interface (no proxy, e.g. a home network), `:9000` for another port |
+| `PORT` | | If set (Render, Railway, Fly, Cloud Run and Heroku set it for you), the default listen address becomes `:$PORT`. `-addr` and `WT_ADDR` still win |
 | `-data` | `./data` | Data directory (word lists, strategy files, `rooms/`) |
 | `-apk` | `./android/out/woogles-tv.apk` | Android TV app served at `/app/woogles-tv.apk` and offered on the home and `/app` pages. If the file is missing, the home page leaves it out ([details](#the-android-tv-app-download)). The systemd unit uses `/opt/woogles-tv/woogles-tv.apk`, the Docker image `/app/apk/woogles-tv.apk` |
 | `-fetch-only` | | Download the word lists into `DATA/lexica` and exit |
@@ -374,7 +381,8 @@ unguessable room keys, rate limits, a strict Content-Security-Policy, origin-che
 expiry. When deploying:
 - Serve it over **HTTPS** if it's reachable from the internet.
 - Run it as an **unprivileged user** (the provided systemd unit and the Docker image already do).
-- If you bind it to all interfaces behind a proxy, consider `-addr 127.0.0.1:8420` so nobody can bypass the proxy.
+- Behind a proxy, listen on `127.0.0.1` only (`WT_ADDR=127.0.0.1:8420`, the systemd unit's default; with Docker,
+  publish `127.0.0.1:8420:8420`), so nobody can reach the server around the proxy and its HTTPS.
 - Only list music stations you trust: their audio plays on every TV, and the server fetches their titles and covers.
 - If you turn on [stats](#stats), keep the admin port on `127.0.0.1` and use a long random `WT_STATS_TOKEN`.
 - If you modify it and offer it to others, the AGPL requires you to **publish your modified source**. Update the
@@ -384,7 +392,8 @@ expiry. When deploying:
 
 - **exe.dev** (the author's setup): `go build`, install `deploy/woogles-tv.service` with the paths changed to your
   home directory, and the default port **8420** is served at `https://<vm>.exe.xyz/` with TLS and the forwarded
-  headers already set. Set `PUBLIC_URL=https://<vm>.exe.xyz`. For [stats](#stats), `WT_ADMIN_ADDR=127.0.0.1:8421`
+  headers already set. The proxy reaches the VM's localhost, so keep the unit's `127.0.0.1:8420`: nothing needs to
+  listen on the VM's other interfaces. Set `PUBLIC_URL=https://<vm>.exe.xyz`. For [stats](#stats), `WT_ADMIN_ADDR=127.0.0.1:8421`
   is enough: exe.dev forwards ports 3000–9999 to people with access to the VM only, so
   `https://<vm>.exe.xyz:8421/stats` works for you and nobody else, with no token.
 - **Fly.io / Render / Railway / any container platform:** deploy the Dockerfile, expose port 8420, mount a small
