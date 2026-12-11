@@ -92,6 +92,6 @@ These can't be tested from inside the VM, because the public address doesn't loo
 ### Backlog for the next pass
 
 - A load test: a few hundred scripted TVs and phones, measuring memory, CPU and move-to-broadcast latency.
-- Run `govulncheck` in CI (the weekly Macondo update already runs the tests).
+- A CI workflow that runs `go vet`, the tests and `govulncheck` on each push (there is no CI today).
 - The cover fetcher honours `HTTPS_PROXY`. With a proxy configured, the address check sees the proxy, not the
   cover's host. Nobody sets one today.

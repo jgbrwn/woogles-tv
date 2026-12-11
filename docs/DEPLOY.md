@@ -329,11 +329,9 @@ slowed down. Tokens shorter than 24 characters are refused (the route stays off 
   git pull && CGO_ENABLED=0 go build -o woogles-tv . && sudo cp woogles-tv /opt/woogles-tv/ && sudo systemctl restart woogles-tv
   # Docker: git pull && docker compose up -d --build
   ```
-- **Macondo updates:** a weekly GitHub Action (`.github/workflows/macondo-update.yml`, Mondays, or run it by hand
-  from the Actions tab) moves the repository to Macondo's latest 0.14.x release, runs `go vet` and the tests, and
-  opens a pull request with the upstream changes and the test result. Once it's merged, upgrade as above. Forks need
-  *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* turned on for it.
-  `go.mod` pins the exact Macondo version, so a build never picks up a newer one by itself.
+- **Macondo updates:** manual. `go.mod` pins the exact Macondo version (a commit after v0.14.0), so a build never
+  picks up a newer one by itself. There is no automatic update: Macondo never tagged a release after 0.14.0 that
+  Woogles-TV can use (see below).
   **Why not Macondo 0.15 or 1.x:** from 0.15 on, Macondo's computer players and game analysis run in a separate
   engine program (`macondo-zig`, written in Zig) instead of in Go. Woogles-TV still uses the Go ones, which those
   versions no longer have, so it doesn't build against them. Moving means starting that engine for the bots and the
