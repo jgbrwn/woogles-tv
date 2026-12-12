@@ -7,6 +7,10 @@ data/rooms/
 data/strategy/*/
 !data/strategy/default/
 data/temp-*
+# the key that signs woogles.io links, and linked players' records (woogles.go, records.go): never commit
+data/woogles-link.key
+data/records.json
+data/records.json.tmp
 # local configuration / secrets
 deploy/*.env
 # Android: build output and YOUR signing key (keep it private and backed up; see android/README.md)
