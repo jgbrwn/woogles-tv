@@ -107,7 +107,7 @@
       el('div', { class: 'lbl' }, tile(letter), label), el('div', { class: 'val' }, fmt(val), extra || null), el('div', { class: 'sub', text: sub }));
     $('kpis').replaceChildren(
       k('G', 'Games now', n.playing, `${n.vsBot} vs computer · ${n.vsPerson} two-player${n.paused ? ` · ${n.paused} paused` : ''}`),
-      k('P', 'Players', n.players, `phones in a seat, in ${n.withPlayers} room${n.withPlayers === 1 ? '' : 's'}`),
+      k('P', 'Players', n.players, `phones in a seat, in ${n.withPlayers} room${n.withPlayers === 1 ? '' : 's'}${n.linked ? ` · ${n.linked} linked to woogles.io` : ''}`),
       k('T', 'TVs', n.tvs, `in ${n.withTV} room${n.withTV === 1 ? '' : 's'} · peak ${fmt(data.lifetime.counters.peakClients)} connections`),
       k('W', 'Watching', n.spectators, 'phones following a game, not seated'),
       k('R', 'Rooms', n.rooms, `${n.active15m} active in 15 min · ${n.active24h} in 24 h`, el('small', {}, ' / ' + n.roomLimit)),
@@ -129,7 +129,8 @@
     return el('div', { class: 'seat' + (r.turn === i ? ' turn' : '') },
       tile(s.bot ? 'B' : (s.name || '?')[0]),
       el('div', { class: 'who' },
-        el('div', { class: 'nm' }, el('span', { class: 'dot' + (s.connected ? '' : ' off'), title: s.connected ? 'connected' : 'not connected' }), el('span', { text: s.name }), won ? el('span', { class: 'win', text: '★ won' }) : null),
+        el('div', { class: 'nm' }, el('span', { class: 'dot' + (s.connected ? '' : ' off'), title: s.connected ? 'connected' : 'not connected' }), el('span', { text: s.name }),
+          s.linked ? el('span', { class: 'linked', title: 'linked to a woogles.io account', text: '✓' }) : null, won ? el('span', { class: 'win', text: '★ won' }) : null),
         el('div', { class: 'sm', text: sm + (inGame && r.phase !== 'over' ? ` · ${s.tiles} tiles` : '') })),
       inGame ? el('span', { class: 'score', text: s.score }) : el('span'),
       clock || el('span'));
@@ -316,7 +317,9 @@
     ['C', 'Connections', [['connections', 'Connections opened'], ['peakClients', 'Most at once', true], ['peakRooms', 'Most rooms at once', true]]],
     ['V', 'Announcer voice', [['ttsRequests', 'Speech requests'], ['ttsCacheHits', 'From the cache'], ['ttsBusy', 'Too busy'], ['ttsErrors', 'Errors']]],
     ['D', 'Dictionary', [['defLookups', 'Definitions looked up'], ['defCacheHits', 'From the cache'], ['defFailures', 'Failed']]],
-    ['L', 'Rate limits hit', [['limitNewRoom', 'New rooms'], ['limitCodeQuery', 'Code lookups'], ['limitTTS', 'Speech'], ['limitDefine', 'Definitions'], ['limitReview', 'Review queue full'], ['limitMessages', 'Messages dropped']]],
+    ['W', 'Woogles.io accounts', [['wgLinkStarts', 'Links started'], ['wgLinks', 'Links completed'], ['wgCodeMissing', 'Code not in About me yet'], ['gamesRecorded', 'Games added to records']]],
+    ['O', 'Woogles.io lookups', [['wgFetches', 'Requests to woogles.io'], ['wgFailures', 'Failed'], ['wgBusy', 'Held back by our limit'], ['wgAvatars', 'Avatars served'], ['wgAvatarFails', 'Avatars failed']]],
+    ['L', 'Rate limits hit', [['limitNewRoom', 'New rooms'], ['limitCodeQuery', 'Code lookups'], ['limitTTS', 'Speech'], ['limitDefine', 'Definitions'], ['limitReview', 'Review queue full'], ['limitWoogles', 'Woogles.io links'], ['limitMessages', 'Messages dropped']]],
   ];
   function renderTotals() {
     const life = data.lifetime.counters, run = data.sinceRestart;
@@ -339,13 +342,13 @@
       fact('Version', ver), fact('Up for', ago(s.uptimeSec)), fact('Started', new Date(s.started).toLocaleString()),
       fact('Go', s.go), fact('Memory from the OS', s.memoryMB + ' MB'), fact('Heap in use', s.heapMB + ' MB'),
       fact('Goroutines', fmt(s.goroutines)), fact('Connections now', fmt(n.clients)), fact('Connections since start', fmt(n.connSinceRun)),
-      fact('Rooms saved on disk', fmt(n.roomsOnDisk)));
+      fact('Rooms saved on disk', fmt(n.roomsOnDisk)), fact('Woogles-TV records', fmt(n.records)), fact('Woogles.io profiles in memory', fmt(n.profiles)));
     const yn = (v) => el('span', { class: v ? 'yes' : 'no', text: v ? 'on' : 'off' });
     const voice = f.serverVoice ? el('span', { class: 'yes', text: `on · ${f.serverVoice.voices} voices · ${f.serverVoice.cacheMB} MB cached` }) : yn(false);
     $('features').replaceChildren(
       fact('Server voice', voice), fact('Definitions', yn(f.definitions)), fact('Game review', el('span', { class: f.analysis && f.analysis !== 'off' ? 'yes' : 'no', text: String(f.analysis || 'off') })),
       fact('Background music', f.musicStations ? el('span', { class: 'yes', text: f.musicStations + ' stations' }) : yn(false)),
-      fact('Chromecast', yn(f.cast)), fact('Default theme', (THEMES.find((t) => t[0] === data.defaultTheme) || [0, data.defaultTheme])[1]));
+      fact('Chromecast', yn(f.cast)), fact('Woogles.io accounts', yn(f.woogles)), fact('Default theme', (THEMES.find((t) => t[0] === data.defaultTheme) || [0, data.defaultTheme])[1]));
   }
 
   load();

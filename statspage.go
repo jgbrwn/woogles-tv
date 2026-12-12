@@ -28,7 +28,8 @@ type statsSeat struct {
 	Connected bool   `json:"connected"`       // a phone in this seat is connected (bots: always)
 	Score     int    `json:"score"`
 	ClockMs   *int64 `json:"clockMs,omitempty"`
-	Tiles     int    `json:"tiles"` // on the rack
+	Tiles     int    `json:"tiles"`            // on the rack
+	Linked    bool   `json:"linked,omitempty"` // linked to a woogles.io account (which one isn't shown)
 }
 
 type statsMove struct {
@@ -99,7 +100,7 @@ func statsRooms() []statsRoom {
 			if s == nil {
 				continue
 			}
-			ss := &statsSeat{Name: s.Name, Bot: s.Bot, Connected: s.Bot || r.seatConnected(i)}
+			ss := &statsSeat{Name: s.Name, Bot: s.Bot, Connected: s.Bot || r.seatConnected(i), Linked: !s.Bot && s.Woogles != nil}
 			if s.Bot {
 				ss.Level = levelName[botLevelFor(s)]
 			}

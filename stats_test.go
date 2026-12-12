@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -182,5 +183,21 @@ func TestStatsHistory(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(dir, "history.json"))
 	if err != nil || !strings.Contains(string(b), `"t":`) {
 		t.Errorf("history file: %v %q", err, b)
+	}
+}
+
+// Every counter in the struct is saved and reported under its JSON name (eachCounter is written out by hand).
+func TestEveryCounterListed(t *testing.T) {
+	var c counters
+	seen := map[string]bool{}
+	eachCounter(&c, func(name string, _ *atomic.Int64) { seen[name] = true })
+	ty := reflect.TypeOf(&c).Elem()
+	for i := 0; i < ty.NumField(); i++ {
+		if name := strings.Split(ty.Field(i).Tag.Get("json"), ",")[0]; !seen[name] {
+			t.Errorf("counter %s is missing from eachCounter", name)
+		}
+	}
+	if len(seen) != ty.NumField() {
+		t.Errorf("eachCounter lists %d counters, the struct has %d", len(seen), ty.NumField())
 	}
 }

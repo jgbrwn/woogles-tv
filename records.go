@@ -143,6 +143,7 @@ func (r *Room) recordGameLocked() {
 	if a, b := link(0), link(1); a == nil && b == nil || a != nil && b != nil && a.ID == b.ID {
 		return
 	}
+	stats.GamesRecorded.Add(1)
 	winner := r.winnerLocked()
 	bingos := [2]int{}
 	for _, ev := range r.m.eng.Log() {

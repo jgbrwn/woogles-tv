@@ -53,11 +53,21 @@ type counters struct {
 	Reviews        atomic.Int64 `json:"reviews"`        // game analyses started
 	ReviewMoves    atomic.Int64 `json:"reviewMoves"`    // moves analysed
 	GCGDownloads   atomic.Int64 `json:"gcgDownloads"`   // game files downloaded
+	WGLinkStarts   atomic.Int64 `json:"wgLinkStarts"`   // woogles.io links: codes handed out (woogles.go)
+	WGLinks        atomic.Int64 `json:"wgLinks"`        // links completed
+	WGCodeMissing  atomic.Int64 `json:"wgCodeMissing"`  // checks where the code wasn't in About me yet
+	WGFetches      atomic.Int64 `json:"wgFetches"`      // requests to woogles.io's profile service
+	WGFailures     atomic.Int64 `json:"wgFailures"`     // unreachable, or an answer we couldn't read
+	WGBusy         atomic.Int64 `json:"wgBusy"`         // not sent: over our own limit on woogles.io requests
+	WGAvatars      atomic.Int64 `json:"wgAvatars"`      // avatars served
+	WGAvatarFails  atomic.Int64 `json:"wgAvatarFails"`  // avatars that couldn't be fetched
+	GamesRecorded  atomic.Int64 `json:"gamesRecorded"`  // games added to linked players' records (records.go)
 	LimitNewRoom   atomic.Int64 `json:"limitNewRoom"`   // refusals by each rate limit
 	LimitCodeQuery atomic.Int64 `json:"limitCodeQuery"` // code lookups and "Show on TV"
 	LimitTTS       atomic.Int64 `json:"limitTTS"`
 	LimitDefine    atomic.Int64 `json:"limitDefine"`
 	LimitReview    atomic.Int64 `json:"limitReview"`   // analyser queue full
+	LimitWoogles   atomic.Int64 `json:"limitWoogles"`  // woogles.io link requests from one device
 	LimitMessages  atomic.Int64 `json:"limitMessages"` // WebSocket messages dropped by flood protection
 	PeakClients    atomic.Int64 `json:"peakClients"`   // most connections at once
 	PeakRooms      atomic.Int64 `json:"peakRooms"`
@@ -100,12 +110,22 @@ func eachCounter(c *counters, f func(string, *atomic.Int64)) {
 	f("defLookups", &c.DefLookups)
 	f("defCacheHits", &c.DefCacheHits)
 	f("defFailures", &c.DefFailures)
+	f("wgLinkStarts", &c.WGLinkStarts)
+	f("wgLinks", &c.WGLinks)
+	f("wgCodeMissing", &c.WGCodeMissing)
+	f("wgFetches", &c.WGFetches)
+	f("wgFailures", &c.WGFailures)
+	f("wgBusy", &c.WGBusy)
+	f("wgAvatars", &c.WGAvatars)
+	f("wgAvatarFails", &c.WGAvatarFails)
+	f("gamesRecorded", &c.GamesRecorded)
 	f("limitNewRoom", &c.LimitNewRoom)
 	f("limitCodeQuery", &c.LimitCodeQuery)
 	f("limitTTS", &c.LimitTTS)
 	f("limitDefine", &c.LimitDefine)
 	f("limitMessages", &c.LimitMessages)
 	f("limitReview", &c.LimitReview)
+	f("limitWoogles", &c.LimitWoogles)
 	f("reviews", &c.Reviews)
 	f("reviewMoves", &c.ReviewMoves)
 	f("gcgDownloads", &c.GCGDownloads)
@@ -252,6 +272,9 @@ type statsNow struct {
 	WithPlayers  int `json:"withPlayers"`  // rooms with a phone in a seat connected
 	RoomsOnDisk  int `json:"roomsOnDisk"`  //
 	ConnSinceRun int `json:"connSinceRun"` // connections opened since this process started
+	Linked       int `json:"linked"`       // seated players linked to woogles.io (connected or not)
+	Records      int `json:"records"`      // linked accounts with a Woogles-TV record
+	Profiles     int `json:"profiles"`     // woogles.io profiles kept in memory
 }
 
 func statsNowCounts() statsNow {
@@ -314,9 +337,24 @@ func statsNowCounts() statsNow {
 		if player {
 			n.WithPlayers++
 		}
+		for _, s := range r.seats {
+			if s != nil && !s.Bot && s.Woogles != nil {
+				n.Linked++
+			}
+		}
 		r.mu.Unlock()
 	}
 	raisePeak(&stats.PeakRooms, int64(n.Rooms))
+	recs.mu.Lock()
+	n.Records = len(recs.m)
+	recs.mu.Unlock()
+	wg.mu.Lock()
+	for _, e := range wg.cache {
+		if e.p != nil {
+			n.Profiles++
+		}
+	}
+	wg.mu.Unlock()
 	if stats.path != "" {
 		if m, _ := filepath.Glob(filepath.Join(filepath.Dir(stats.path), "..", "*.json")); m != nil {
 			n.RoomsOnDisk = len(m)
@@ -349,7 +387,8 @@ func statsReport() map[string]any {
 		"memoryMB":   ms.Sys >> 20,
 		"heapMB":     ms.HeapAlloc >> 20,
 	}
-	features := map[string]any{"definitions": defs != nil && defs.enabled, "cast": os.Getenv("CAST_APP_ID") != "", "musicStations": len(musicStations), "analysis": analysisMode}
+	features := map[string]any{"definitions": defs != nil && defs.enabled, "cast": os.Getenv("CAST_APP_ID") != "", "musicStations": len(musicStations), "analysis": analysisMode,
+		"woogles": wg.enabled}
 	if tts != nil {
 		features["serverVoice"] = map[string]any{"voices": len(tts.voices), "default": tts.voices[0].ID,
 			"cacheMB": tts.cache.megabytes()}

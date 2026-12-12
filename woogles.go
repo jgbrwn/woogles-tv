@@ -227,8 +227,10 @@ func validWGUsername(u string) bool {
 // call makes one request to woogles.io's API (Connect protocol, JSON).
 func (c *wooglesClient) call(ctx context.Context, method string, req, out any) error {
 	if !c.out.allow() {
+		stats.WGBusy.Add(1)
 		return errWGBusy
 	}
+	stats.WGFetches.Add(1)
 	body, _ := json.Marshal(req)
 	hr, err := http.NewRequestWithContext(ctx, "POST", c.api+"/user_service."+method, bytes.NewReader(body))
 	if err != nil {
@@ -238,6 +240,7 @@ func (c *wooglesClient) call(ctx context.Context, method string, req, out any) e
 	hr.Header.Set("User-Agent", wgUserAgent)
 	resp, err := c.client.Do(hr)
 	if err != nil {
+		stats.WGFailures.Add(1)
 		return errWGDown
 	}
 	defer resp.Body.Close()
@@ -245,9 +248,11 @@ func (c *wooglesClient) call(ctx context.Context, method string, req, out any) e
 		return errWGNotFound
 	}
 	if resp.StatusCode != 200 {
+		stats.WGFailures.Add(1)
 		return errWGDown
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out); err != nil {
+		stats.WGFailures.Add(1)
 		return errWGDown
 	}
 	return nil
@@ -518,6 +523,7 @@ func wgGuard(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if !wgLimit.allow(clientIP(r)) {
+		stats.LimitWoogles.Add(1)
 		writeJSON(w, 429, map[string]string{"error": "Too many tries — wait a minute"})
 		return false
 	}
@@ -552,6 +558,7 @@ func handleWooglesStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wg.store(p)
+	stats.WGLinkStarts.Add(1)
 	exp := time.Now().Add(wgCodeTTL)
 	nonce := strconv.FormatInt(exp.Unix(), 10) + "." + newSecret()[:10]
 	writeJSON(w, 200, map[string]any{"id": p.ID, "username": p.Username, "nonce": nonce, "code": wg.verifyCode(p.ID, nonce),
@@ -588,10 +595,12 @@ func handleWooglesVerify(w http.ResponseWriter, r *http.Request) {
 	wg.store(p)
 	code := wg.verifyCode(req.ID, req.Nonce)
 	if !strings.Contains(strings.ToLower(about), code) {
+		stats.WGCodeMissing.Add(1)
 		writeJSON(w, 409, map[string]string{"error": fmt.Sprintf("%s isn't in %s's About me yet. Save it on woogles.io, then try again.", code, p.Username)})
 		return
 	}
 	slog.Info("woogles account linked")
+	stats.WGLinks.Add(1)
 	writeJSON(w, 200, map[string]any{"token": wg.linkToken(req.ID), "id": p.ID, "username": p.Username, "card": p.view(wgLexicon(req.Lexicon))})
 }
 
@@ -648,6 +657,7 @@ func handleWooglesAvatar(w http.ResponseWriter, r *http.Request) {
 		var err error
 		img, ct, err = fetchAvatar(r.Context(), src)
 		if err != nil {
+			stats.WGAvatarFails.Add(1)
 			http.NotFound(w, r)
 			return
 		}
@@ -657,6 +667,7 @@ func handleWooglesAvatar(w http.ResponseWriter, r *http.Request) {
 		}
 		wg.mu.Unlock()
 	}
+	stats.WGAvatars.Add(1)
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "public, max-age=86400") // the URL changes with the avatar (?v=)
 	w.Write(img)

@@ -78,6 +78,7 @@ h2 .hint { font: 600 12.5px Mulish, sans-serif; color: var(--muted); letter-spac
 .clock.out { background: var(--timer-out-bg); color: var(--timer-out-ink); }
 .clock.stop { opacity: .6; }
 .win { color: var(--primary); font-weight: 900; }
+.linked { color: var(--good, #449e2d); font-weight: 900; font-size: .9em; }
 .gFoot { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .gFoot b { color: var(--ink); font-weight: 800; }
 .gFoot .word { font-family: "Roboto Mono", monospace; font-weight: 700; color: var(--ink); letter-spacing: .04em; }
