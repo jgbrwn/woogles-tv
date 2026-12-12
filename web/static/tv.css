@@ -107,6 +107,18 @@ body.tv.mouse { cursor: default; }
 .lseat .avatar { width: 4.6vh; height: 4.6vh; font-size: 2.2vh; }
 .lseat.empty { border-style: dashed; color: var(--muted); font-weight: 600; }
 .lseat.empty .avatar { background: var(--line); }
+.lseat .wgTag { font-size: 2.2vh; }
+.pcard .meta .wgTag { font-size: 1.8vh; }
+/* head-to-head from woogles.io (paintVersus) */
+#lobby.vs .steps { display: none; }
+#lobbyVs { margin: 2.4vh 0 0; background: var(--card2); border-radius: 1.4vh; padding: 1.4vh 2.4vh 1.6vh; font-size: 2.2vh; font-weight: 800; }
+#lobbyVs .vsTitle { color: var(--muted); font-size: 1.6vh; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; text-align: center; margin-bottom: .8vh; }
+#lobbyVs .vsGrid { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 3vh; row-gap: .7vh; align-items: center; font-variant-numeric: tabular-nums; }
+#lobbyVs .vsGrid > :nth-child(3n+1) { text-align: right; }
+#lobbyVs .vsWho { font-size: 2.5vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pc); padding-bottom: .6vh; }
+#lobbyVs .vsWho.muted { color: var(--muted); }
+#lobbyVs .vsLabel { color: var(--muted); font-size: 1.7vh; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+#lobbyVs .vsFav { margin-top: 1vh; text-align: center; color: var(--muted); font-size: 2vh; font-weight: 700; }
 .hint { color: var(--muted); font-size: 2.3vh; font-weight: 600; }
 #lobbyHint.ready { color: var(--good); font-weight: 800; }
 .lobbyFoot { margin-top: 3vh; font-size: 1.8vh; }

@@ -50,6 +50,7 @@ closet.
 - The screen stays on during a game (no dimming or auto-lock), and sleeps normally again afterwards.
 - *Your games*: every game on this phone with live status (Your turn / In progress / Finished), a filter, and removal.
 - Join as a spectator: anyone with the link who isn't seated sees the board and scores, never the racks.
+- **Link your woogles.io account** (optional): your avatar, flag, title and woogles.io rating for the word list in play show on the TV and the phones, and when both seats are taken the TV's lobby shows a head-to-head from woogles.io (games, win rate, average score, bingos a game, best game, and who the ratings favour). You prove the account is yours by adding a short code to *About me* on woogles.io. No password, and games here don't count on woogles.io.
 
 **Game rules & options**
 - Dictionaries: **NWL23** (NASPA Word List 2023, default) or **CSW24** (Collins Scrabble Words 2024).

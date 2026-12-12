@@ -210,7 +210,7 @@ func (r *Room) archiveLocked() {
 	var seats [2]*Seat
 	for i, s := range r.seats {
 		if s != nil {
-			seats[i] = &Seat{Name: s.Name, Bot: s.Bot, Level: s.Level}
+			seats[i] = &Seat{Name: s.Name, Bot: s.Bot, Level: s.Level, Woogles: s.Woogles}
 		}
 	}
 	r.games = append(r.games, &pastGame{m: r.m, order: r.order, seats: seats, gameNo: r.gameNo, ended: time.Now()})
@@ -578,6 +578,10 @@ func (r *Room) reviewViewLocked(cl *Client) map[string]any {
 		x := map[string]any{"name": names[i], "bot": g.seats[i] != nil && g.seats[i].Bot}
 		if g.seats[i] != nil && g.seats[i].Bot {
 			x["level"] = botLevelFor(g.seats[i])
+		} else if g.seats[i] != nil {
+			if v := wg.view(g.seats[i].Woogles, g.m.eng.Lexicon); v != nil {
+				x["wg"] = v
+			}
 		}
 		seats[i] = x
 	}

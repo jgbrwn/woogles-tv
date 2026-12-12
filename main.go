@@ -130,7 +130,7 @@ func main() {
 		// publicUrl: the address TVs and phones should use (PUBLIC_URL, else this request's); apk: whether
 		// /app/woogles-tv.apk is there to download.
 		_, apkErr := os.Stat(*apk)
-		writeJSON(w, 200, map[string]any{"castAppId": os.Getenv("CAST_APP_ID"), "tts": ttsConfig(), "music": musicConfig(), "analysis": analysisMode,
+		writeJSON(w, 200, map[string]any{"castAppId": os.Getenv("CAST_APP_ID"), "tts": ttsConfig(), "music": musicConfig(), "analysis": analysisMode, "woogles": wg.enabled,
 			"publicUrl": baseURL(r), "apk": apkErr == nil})
 	})
 	mux.HandleFunc("GET /manifest.webmanifest", func(w http.ResponseWriter, r *http.Request) {
@@ -225,6 +225,10 @@ func main() {
 	mux.HandleFunc("POST /api/tts", handleTTS)
 	// The finished game as a GCG file, for its players (analysis.go).
 	mux.HandleFunc("POST /api/gcg", handleGCG)
+	mux.HandleFunc("POST /api/woogles/start", handleWooglesStart)
+	mux.HandleFunc("POST /api/woogles/verify", handleWooglesVerify)
+	mux.HandleFunc("POST /api/woogles/me", handleWooglesMe)
+	mux.HandleFunc("GET /api/woogles/avatar/{id}", handleWooglesAvatar)
 	if h := publicStatsHandler(); h != nil {
 		mux.HandleFunc("GET /api/stats", h)
 	}
@@ -329,6 +333,7 @@ func main() {
 		slog.Error("engine init", "err", err)
 		os.Exit(1)
 	}
+	initWoogles(*data)
 	startupStepTo("rooms", "Restoring saved games", "")
 	if err := loadRooms(filepath.Join(*data, "rooms")); err != nil {
 		slog.Error("load rooms", "err", err)

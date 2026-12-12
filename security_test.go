@@ -174,7 +174,7 @@ func TestReadBodyWithin(t *testing.T) {
 // The messages a TV or phone may send. Adding a message type means reviewing who may send it and what it
 // changes, then adding it here.
 var reviewedMessages = []string{"addbot", "define", "end", "exchange", "hold", "join", "leave", "linktv", "pass", "pause",
-	"play", "preview", "quiet", "removebot", "resign", "resume", "review", "settings", "start", "tvprefs"}
+	"play", "preview", "quiet", "removebot", "resign", "resume", "review", "settings", "start", "tvprefs", "woogles"}
 
 func TestMessageSurface(t *testing.T) {
 	src, err := os.ReadFile("room.go")

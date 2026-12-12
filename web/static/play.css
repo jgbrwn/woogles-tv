@@ -310,3 +310,21 @@ body.watching #recent { flex-grow: 1; }
 #rvIdle.hidden { display: none; }
 #rvIdle b { font-family: 'Roboto Mono', monospace; }
 #rvIdle .btn { padding: .6em 1em; white-space: nowrap; }
+
+/* woogles.io account (woogles.go) */
+.wgRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; font-size: 14px; color: var(--muted); margin: -4px 0 4px; text-align: left; }
+.wgRow b { color: var(--ink); }
+.wgRow .link, .link { background: none; border: 0; padding: 4px 0; color: var(--primary); font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.wgCard { display: flex; gap: 14px; align-items: center; text-align: left; background: var(--card2); border-radius: 12px; padding: 12px 14px; }
+.wgCard .avatar { width: 52px; height: 52px; font-size: 22px; }
+.wgCard .wgName { font-size: 18px; font-weight: 800; }
+.wgCard .wgTitle { color: var(--primary); }
+.wgCard .wgRating { color: var(--ink); font-size: 16px; }
+.wgCard .muted { font-size: 14px; margin-top: 2px; }
+.wgSteps { text-align: left; margin: 4px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.wgSteps a { color: var(--primary); font-weight: 800; }
+.wgCode { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.wgCode code { font-size: 22px; font-weight: 800; letter-spacing: .04em; background: var(--card2); padding: 6px 12px; border-radius: 8px; user-select: all; }
+.wgCode .btn { width: auto; padding: 8px 14px; }
+#matchup .wgTag { font-size: 12px; }
+.seatBtn .wgTag { font-size: 12px; }

@@ -151,6 +151,14 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; background: 
 .avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 900; flex-shrink: 0;
   background: var(--pc, var(--p0)); text-transform: uppercase; }
 .p0 { --pc: var(--p0); } .p1 { --pc: var(--p1); }
+.avatar { overflow: hidden; }
+.avatar .wgAv { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a linked woogles.io account: flag, title, rating */
+.wgTag { display: inline-flex; align-items: center; gap: .3em; font-weight: 800; font-size: .85em; color: var(--muted); white-space: nowrap; vertical-align: middle; }
+.wgTag b { color: var(--accent, var(--ink)); font-weight: 900; }
+.wgTag .wgR { color: var(--ink); font-variant-numeric: tabular-nums; }
+.wgTag small { font-weight: 700; color: var(--muted); }
+.wgTag .wgOk { color: var(--good); font-size: .9em; }
 .botFace { width: 78%; height: 78%; fill: currentColor; overflow: visible; }
 .botFace .s { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .botFace .k { fill: var(--pc, var(--p0)); }

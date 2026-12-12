@@ -35,7 +35,27 @@ const BOT_FACES = {
 };
 export const botFace = (level) => `<svg class="botFace" viewBox="0 0 24 24" aria-hidden="true">${BOT_FACES[level] || BOT_FACES.basic}</svg>`;
 // An avatar's contents: a bot's face, or the player's initial.
-export const avatarInner = (seat, name) => seat?.bot ? botFace(seat.level) : esc([...(name || '?')][0] || '?');
+export const avatarInner = (seat, name) => seat?.wg?.av ? `<img class="wgAv" src="${esc(seat.wg.av)}" alt="${esc([...(name || '?')][0] || '?')}">` : seat?.bot ? botFace(seat.level) : esc([...(name || '?')][0] || '?');
+
+// ---- woogles.io accounts (woogles.go) ----
+// A woogles.io avatar that doesn't load gives way to the player's initial (its alt text).
+document.addEventListener('error', (e) => { const t = e.target; if (t?.classList?.contains('wgAv')) t.replaceWith(t.alt || '?'); }, true);
+// A country's flag emoji from its two-letter code.
+export const flagOf = (cc) => /^[a-z]{2}$/i.test(cc || '') ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '';
+// A linked player's badge: flag, title and woogles.io rating ("✓" marks a linked account).
+export function wgTag(wg, { kind = false } = {}) {
+  if (!wg) return '';
+  const r = wg.r ? `${wg.r}${kind && wg.rk && wg.rk !== 'regular' ? ` <small>${esc(wg.rk)}</small>` : ''}` : '';
+  return `<span class="wgTag" title="woogles.io: ${esc(wg.u)}">${flagOf(wg.cc)}${wg.title ? `<b>${esc(wg.title)}</b>` : ''}${r ? `<span class="wgR">${r}</span>` : ''}<span class="wgOk">✓</span></span>`;
+}
+// The chance the first player beats the second from their woogles.io ratings (Glicko), or null.
+export function expectedWin(a, b) {
+  if (!a?.r || !b?.r) return null;
+  const q = Math.LN10 / 400, rd = Math.sqrt((a.rd || 0) ** 2 + (b.rd || 0) ** 2);
+  const g = 1 / Math.sqrt(1 + 3 * q * q * rd * rd / (Math.PI * Math.PI));
+  return 1 / (1 + 10 ** (-g * (a.r - b.r) / 400));
+}
+export const wooglesProfileURL = (u) => `https://woogles.io/profile/${encodeURIComponent(u)}`;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

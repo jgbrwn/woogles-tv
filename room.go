@@ -77,6 +77,8 @@ type Seat struct {
 	Token string `json:"token,omitempty"`
 	Bot   bool   `json:"bot,omitempty"`
 	Level string `json:"level,omitempty"` // bot strength id
+	// The player's woogles.io account, if they linked one (woogles.go)
+	Woogles *WooglesLink `json:"woogles,omitempty"`
 }
 
 type PreviewState struct {
@@ -547,10 +549,11 @@ type inMsg struct {
 	Station  *int   `json:"station"`
 	BotSpeed string `json:"botSpeed"`
 	MusicVol string `json:"musicVol"`
-	Op       string `json:"op"`   // review: open, step, still, close
-	Pos      *int   `json:"pos"`  // review: the move to show (-1: the overview)
-	Game     int    `json:"game"` // review: which finished game (0: the room's latest); hold/quiet: the game number
-	N        *int   `json:"n"`    // hold/quiet: the number of moves in the game's log being announced
+	Op       string `json:"op"`      // review: open, step, still, close
+	Pos      *int   `json:"pos"`     // review: the move to show (-1: the overview)
+	Game     int    `json:"game"`    // review: which finished game (0: the room's latest); hold/quiet: the game number
+	N        *int   `json:"n"`       // hold/quiet: the number of moves in the game's log being announced
+	Woogles  string `json:"woogles"` // join, woogles: the phone's woogles.io link token (woogles.go)
 }
 
 // authorize decides the client's role. Players need the room's join key (from the QR code)
@@ -743,14 +746,20 @@ func (r *Room) handle(cl *Client, m inMsg) {
 			s = &Seat{}
 			r.seats[m.Seat] = s
 		}
-		name := validName(m.Name, m.Seat)
+		name, link := validName(m.Name, m.Seat), wg.link(m.Woogles)
 		if r.m != nil && s.Name != "" {
-			name = s.Name // mid-game takeover keeps the seat's name
+			name, link = s.Name, s.Woogles // mid-game takeover keeps the seat's player
 		}
 		// Taking over a disconnected seat gets a fresh token (old phone is locked out).
-		s.Name, s.Token, s.Bot = name, newSecret(), false
+		s.Name, s.Token, s.Bot, s.Woogles = name, newSecret(), false, link
 		cl.seat = m.Seat
 		sendJSON(cl, map[string]any{"t": "joined", "seat": m.Seat, "token": s.Token})
+		r.broadcastLocked()
+	case "woogles": // a seated player linked (or unlinked) their woogles.io account
+		if cl.seat < 0 || r.seats[cl.seat] == nil || r.seats[cl.seat].Bot {
+			return
+		}
+		r.seats[cl.seat].Woogles = wg.link(m.Woogles)
 		r.broadcastLocked()
 	case "addbot":
 		if cl.seat < 0 || r.playingLocked() {
@@ -1324,14 +1333,15 @@ func (r *Room) eventLocked(ev map[string]any) {
 }
 
 type seatView struct {
-	Name      string `json:"name"`
-	Taken     bool   `json:"taken"`
-	Bot       bool   `json:"bot,omitempty"`
-	Level     string `json:"level,omitempty"` // bot strength id, for its face
-	Connected bool   `json:"connected"`
-	Score     int    `json:"score"`
-	RackCount int    `json:"rackCount"`
-	Rack      string `json:"rack,omitempty"` // revealed at game end
+	Name      string  `json:"name"`
+	Taken     bool    `json:"taken"`
+	Bot       bool    `json:"bot,omitempty"`
+	Level     string  `json:"level,omitempty"` // bot strength id, for its face
+	Connected bool    `json:"connected"`
+	Score     int     `json:"score"`
+	RackCount int     `json:"rackCount"`
+	Rack      string  `json:"rack,omitempty"` // revealed at game end
+	WG        *wgView `json:"wg,omitempty"`   // linked woogles.io account (woogles.go)
 }
 
 type clockView struct {
@@ -1355,6 +1365,8 @@ func (r *Room) stateFor(cl *Client) map[string]any {
 			seats[i].Name, seats[i].Taken, seats[i].Bot = s.Name, true, s.Bot
 			if s.Bot {
 				seats[i].Level = botLevelFor(s)
+			} else {
+				seats[i].WG = wg.view(s.Woogles, r.lexiconLocked())
 			}
 		}
 		seats[i].Connected = r.seatConnected(i)
@@ -1404,6 +1416,14 @@ func (r *Room) stateFor(cl *Client) map[string]any {
 		}
 	}
 	return st
+}
+
+// lexiconLocked is the word list of the game on (or the next one, in the lobby).
+func (r *Room) lexiconLocked() string {
+	if r.m != nil {
+		return r.m.eng.Lexicon
+	}
+	return r.settings.Lexicon
 }
 
 func (r *Room) broadcastLocked() {

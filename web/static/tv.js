@@ -1,5 +1,5 @@
 import { buildBoard, buildCoords, paintBoard, diffBoards, lastPlaySquares, el, esc, connect, connBadge, newRoomRequest, lookTracker, toast, countUp, describeMove,
-  applyTheme, paintTimer, sfx, keepAwake, THEME_NAMES, tileEl, clockAlerts, SOUND_NAMES, botFace, BOT_SPEED_NAMES, nextBotSpeed } from './common.js';
+  applyTheme, paintTimer, sfx, keepAwake, THEME_NAMES, tileEl, clockAlerts, SOUND_NAMES, botFace, BOT_SPEED_NAMES, nextBotSpeed, avatarInner, wgTag, flagOf, expectedWin } from './common.js';
 import { makeAnnouncer, announcerReady, definitionSpeech, speechMemory, describeForSpeech, gameOverSpeech, clockSpeech, sayName, holdBot, ANN_MODE_NAMES, SPELL_NAMES, RATE_NAMES } from './announcer.js';
 import { confetti } from './confetti.js';
 import { VERDICTS, tally, paintStep, bestDiffers, stepHTML, progressText, timelineHTML, stepSpeech, overviewSpeech } from './review.js';
@@ -61,7 +61,7 @@ function setQR(url) {
 }
 
 const initial = (n) => [...(n || '?').trim()][0] || '?';
-const avatar = (name, i, seat) => `<span class="avatar p${i}">${seat?.bot ? botFace(seat.level) : esc(initial(name))}</span>`;
+const avatar = (name, i, seat) => `<span class="avatar p${i}">${seat?.wg?.av ? avatarInner(seat, name) : seat?.bot ? botFace(seat.level) : esc(initial(name))}</span>`;
 
 const trackLook = lookTracker('wt_tv_look');
 function render(s) {
@@ -86,8 +86,9 @@ function render(s) {
   // lobby
   $('#lobby').classList.toggle('hidden', s.phase !== 'lobby');
   $('#lobbySeats').innerHTML = s.seats.map((seat, i) => seat.taken
-    ? `<div class="lseat">${avatar(seat.name, i, seat)} <span>${esc(seat.name)}</span> <span class="dot ${seat.connected ? 'on' : ''}"></span></div>`
+    ? `<div class="lseat">${avatar(seat.name, i, seat)} <span>${esc(seat.name)}</span> ${wgTag(seat.wg, { kind: true })} <span class="dot ${seat.connected ? 'on' : ''}"></span></div>`
     : `<div class="lseat empty"><span class="avatar">${i + 1}</span> Seat open</div>`).join('');
+  paintVersus(s);
   const ready = s.seats.every((x) => x.taken);
   $('#lobbyHint').textContent = ready ? `Ready! Press Start on a phone · ${s.settings.lexicon} · ${timeTxt}` : `Waiting for players… · ${s.settings.lexicon} · ${timeTxt}`;
   $('#lobbyHint').classList.toggle('ready', ready);
@@ -119,12 +120,12 @@ function render(s) {
     const card = pl.children[i];
     const onTurn = s.phase === 'playing' && s.turn === i;
     card.classList.toggle('turn', onTurn);
-    const av = seat.bot ? botFace(seat.level) : esc(initial(names[i]));
+    const av = seat.wg?.av ? avatarInner(seat, names[i]) : seat.bot ? botFace(seat.level) : esc(initial(names[i]));
     if (card.dataset.av !== av) { card.dataset.av = av; card.querySelector('.avatar').innerHTML = av; }
     card.querySelector('.name').innerHTML = `${esc(names[i])} <span class="dot ${seat.connected ? 'on' : ''}"></span>`;
-    card.querySelector('.meta').innerHTML = onTurn
+    card.querySelector('.meta').innerHTML = (onTurn
       ? `<span class="turnTag thinking">${seat.bot ? 'Thinking' : 'On turn'}<i></i><i></i><i></i></span>`
-      : `${seat.rackCount} tiles`;
+      : `${seat.rackCount} tiles`) + (seat.wg ? ` ${wgTag(seat.wg)}` : '');
     countUp(card.querySelector('.score'), seat.score);
   });
   tickClocks();
@@ -222,6 +223,34 @@ function renderReview(s) {
 }
 // "Still reviewing?": nobody has moved the review on for a while; it closes when the countdown runs out.
 let stillAt = 0;
+// The lobby's head-to-head card, when at least one player has linked their woogles.io account: rating, record and
+// a few stats from woogles.io, and who woogles.io's ratings favour (just for fun; nothing here changes them).
+function paintVersus(s) {
+  const box = $('#lobbyVs'), seats = s.seats || [];
+  if (!box) return;
+  const show = seats.length === 2 && seats.every((x) => x.taken) && seats.some((x) => x.wg);
+  $('#lobby').classList.toggle('vs', show); // both seats are taken: the how-to-join steps make way
+  if (!show) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const w = seats.map((x) => x.wg || {});
+  const num = (v) => (v || v === 0) && v !== '' ? Number(v).toLocaleString() : '–';
+  const pct = (x) => x.games ? `${Math.round(((x.wins || 0) + (x.draws || 0) / 2) / x.games * 100)}%` : '–';
+  const kind = (x) => x.rk && x.rk !== 'regular' ? ` (${x.rk})` : '';
+  const rows = [
+    ['Rating', (x) => x.r ? `${x.r}${kind(x)}` : '–'], ['Games', (x) => num(x.games)], ['Win rate', pct],
+    ['Average score', (x) => num(x.avg)], ['Bingos a game', (x) => x.bpg ? x.bpg.toFixed(2) : '–'], ['Best game', (x) => num(x.hi)],
+  ];
+  const head = seats.map((x, i) => x.wg
+    ? `<div class="vsWho p${i}">${flagOf(x.wg.cc)} ${x.wg.title ? `<b>${esc(x.wg.title)}</b> ` : ''}${esc(x.wg.u)}</div>`
+    : `<div class="vsWho p${i} muted">${esc(x.bot ? x.name : 'Not linked')}</div>`);
+  const ew = expectedWin(w[0], w[1]);
+  const fav = ew === null ? '' : Math.abs(ew - 0.5) < 0.02 ? 'Woogles.io ratings call it even'
+    : `Woogles.io ratings favour ${esc(seats[ew > 0.5 ? 0 : 1].name)}: ${Math.round(Math.max(ew, 1 - ew) * 100)}%`;
+  box.innerHTML = `<div class="vsTitle">woogles.io · ${esc(s.settings.lexicon)}</div><div class="vsGrid">${head[0]}<span></span>${head[1]}` +
+    rows.map(([label, f]) => `<span class="vsV">${seats[0].wg ? f(w[0]) : ''}</span><span class="vsLabel">${label}</span><span class="vsV">${seats[1].wg ? f(w[1]) : ''}</span>`).join('') +
+    `</div>${fav ? `<div class="vsFav">${fav}</div>` : ''}`;
+  box.classList.remove('hidden');
+}
+
 function paintStill(s) {
   const on = s.review?.open && s.review.closeIn != null;
   stillAt = on ? Date.now() + s.review.closeIn : 0;

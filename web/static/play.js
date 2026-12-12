@@ -1,6 +1,6 @@
 import { tally, paintStep, bestDiffers, stepHTML, progressText, timelineHTML, VERDICTS } from './review.js';
-import { buildBoard, paintBoard, lastPlaySquares, tileEl, el, esc, connect, connBadge, lookTracker, toast, describeMove, applyTheme, paintTimer, sfx, THEME_NAMES, clockAlerts, SOUND_LEVELS, SOUND_NAMES, keepAwake, avatarInner, BOT_SPEEDS, BOT_SPEED_NAMES, BOT_SPEED_HELP, nextBotSpeed } from './common.js';
-import { makeAnnouncer, announcerReady, definitionSpeech, speechMemory, describeForSpeech, gameOverSpeech, clockSpeech, holdBot, ANN_MODES, ANN_MODE_NAMES, SPELL_MODES, SPELL_NAMES, RATES, RATE_NAMES } from './announcer.js';
+import { buildBoard, paintBoard, lastPlaySquares, tileEl, el, esc, connect, connBadge, lookTracker, toast, describeMove, applyTheme, paintTimer, sfx, THEME_NAMES, clockAlerts, SOUND_LEVELS, SOUND_NAMES, keepAwake, avatarInner, wgTag, flagOf, wooglesProfileURL, BOT_SPEEDS, BOT_SPEED_NAMES, BOT_SPEED_HELP, nextBotSpeed } from './common.js';
+import { appConfig, makeAnnouncer, announcerReady, definitionSpeech, speechMemory, describeForSpeech, gameOverSpeech, clockSpeech, holdBot, ANN_MODES, ANN_MODE_NAMES, SPELL_MODES, SPELL_NAMES, RATES, RATE_NAMES } from './announcer.js';
 sfx.load('high', 'wt_ph_sound');
 // A seated phone can use the server voice with its seat token (spectators use the phone's own speech).
 const ann = makeAnnouncer('wt_ph_', 'off', () => { const t = localStorage.getItem(tokKey); return t && s && s.you >= 0 ? { code, token: t } : null; });
@@ -149,16 +149,16 @@ function renderLobby() {
       const av = `<span class="avatar p${i}">${seat.taken ? avatarInner(seat, seat.name) : i + 1}</span>`;
       if (!seat.taken) b.innerHTML = `${av}<span>Join as Player ${i + 1}<small>Seat open</small></span>`;
       else if (!seat.connected) b.innerHTML = `${av}<span>Take over ${esc(seat.name)}'s seat<small>Their phone disconnected</small></span>`;
-      else { b.innerHTML = `${av}<span>${esc(seat.name)}<small>${seat.bot ? 'Computer' : 'Playing'}</small></span>`; b.disabled = true; }
-      b.onclick = () => { sfx.ctx(); ws.send({ t: 'join', seat: i, name: $('#name').value.trim() || (seat.taken ? seat.name : '') }); };
+      else { b.innerHTML = `${av}<span>${esc(seat.name)} ${wgTag(seat.wg)}<small>${seat.bot ? 'Computer' : 'Playing'}</small></span>`; b.disabled = true; }
+      b.onclick = () => { sfx.ctx(); ws.send({ t: 'join', seat: i, name: $('#name').value.trim() || (seat.taken ? seat.name : ''), woogles: wgLink()?.token || '' }); };
       box.append(b);
     });
     return;
   }
   const me = s.seats[s.you], other = s.seats[1 - s.you];
   const av = (seat, i) => `<span class="avatar p${i}">${avatarInner(seat, seat.name)}</span>`;
-  $('#matchup').innerHTML = `<div class="m">${av(me, s.you)}<span>${esc(me.name)} (you)</span></div><span class="vs">VS</span>` +
-    (other.taken ? `<div class="m">${av(other, 1 - s.you)}<span>${esc(other.name)}</span></div>` : `<div class="m"><span class="avatar" style="background:var(--line)">?</span><span class="muted">Waiting…</span></div>`);
+  $('#matchup').innerHTML = `<div class="m">${av(me, s.you)}<span>${esc(me.name)} (you)${me.wg ? `<br>${wgTag(me.wg, { kind: true })}` : ''}</span></div><span class="vs">VS</span>` +
+    (other.taken ? `<div class="m">${av(other, 1 - s.you)}<span>${esc(other.name)}${other.wg ? `<br>${wgTag(other.wg, { kind: true })}` : ''}</span></div>` : `<div class="m"><span class="avatar" style="background:var(--line)">?</span><span class="muted">Waiting…</span></div>`);
   const st = s.settings;
   seg($('#lexSeg'), s.lexicons.map((l) => [l, l]), st.lexicon, (v) => ws.send({ t: 'settings', lexicon: v }));
   $('#lexHelp').textContent = st.lexicon === 'CSW24' ? 'Collins Scrabble Words — international' : 'NASPA Word List — North America';
@@ -631,6 +631,7 @@ $('#menuBtn').onclick = () => {
     <button class="btn" data-a="invite">📨 Invite / room QR</button>
     <button class="btn" data-a="theme">🎨 Theme: ${THEME_NAMES[s.settings.theme]}</button>
     <button class="btn" data-a="sound">${soundIcon()} Sound &amp; voice</button>
+    ${wgOn ? `<button class="btn" data-a="woogles">🔗 Woogles.io account${wgLink() ? ': ' + esc(wgLink().u) : ''}</button>` : ''}
     ${s.seats.some((x) => x.bot) ? `<button class="btn" data-a="botspeed">🤖 Computer speed: ${BOT_SPEED_NAMES[s.settings.botSpeed || 'normal']}</button>` : ''}
     ${musicStations().length ? `<button class="btn" data-a="music">🎵 Music on TV: ${MUSIC_MODE_NAMES[musicSettings(s.settings).mode]}</button>` : ''}
     ${s.phase === 'over' ? '<button class="btn primary" data-a="results">🏆 Results / rematch</button>' : ''}
@@ -644,6 +645,7 @@ $('#menuBtn').onclick = () => {
     else if (a === 'invite') $('#inviteBtn').click();
     else if (a === 'tv') linkPrompt();
     else if (a === 'sound') soundSheet();
+    else if (a === 'woogles') wooglesSheet();
     else if (a === 'music') musicSheet();
     else if (a === 'botspeed') { const nx = nextBotSpeed(s.settings.botSpeed); ws.send({ t: 'settings', botSpeed: nx }); toast(`Computer speed: ${BOT_SPEED_NAMES[nx]}`); }
     else if (a === 'pause') ws.send({ t: s.clock.paused ? 'resume' : 'pause' });
@@ -702,6 +704,111 @@ function soundSheet() {
   body.querySelector('#sTestB')?.addEventListener('click', (e) => { e.preventDefault(); ann.stop(); ann.sayOnDevice('This is the backup voice. Stee Bot plays, zoea, for 34 points.'); });
   sync();
 }
+// ---- woogles.io account (woogles.go) ----
+// Linking proves the account is yours with a code in your woogles.io "About me". The link lives on this phone
+// (wt_woogles: the server's signed token, the user ID and username) and goes with every join. A started link
+// (wt_woogles_pending) survives switching to woogles.io and back, even if the page reloads.
+let wgOn = false;
+appConfig.then((c) => { wgOn = !!c?.woogles; paintWgRow(); });
+const wgRead = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const wgLink = () => (wgOn ? wgRead('wt_woogles') : null);
+function wgPending() { const p = wgRead('wt_woogles_pending'); return p && p.expires > Date.now() ? p : null; }
+async function wgPost(path, body) {
+  const r = await fetch('/api/woogles/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong — try again'), { status: r.status });
+  return j;
+}
+const wgLexicon = () => s?.lexicon || s?.settings?.lexicon || '';
+// The line under "Your name": link an account, or who this phone is linked to.
+function paintWgRow() {
+  const row = $('#wgRow'); if (!row) return;
+  row.classList.toggle('hidden', !wgOn);
+  const l = wgLink(), p = wgPending();
+  row.innerHTML = l ? `<span>Linked to woogles.io as <b>${esc(l.u)}</b> <span class="wgTag"><span class="wgOk">✓</span></span></span><button class="link" type="button">Change</button>`
+    : p ? `<span>Finish linking <b>${esc(p.u)}</b> on woogles.io</span><button class="link" type="button">Continue</button>`
+    : '<span>Play on woogles.io? Show your rating here</span><button class="link" type="button">Link account</button>';
+  row.querySelector('button').onclick = wooglesSheet;
+}
+function wgCard(c) {
+  if (!c) return '';
+  const rec = c.games ? `${c.wins}–${c.losses}${c.draws ? '–' + c.draws : ''} in ${c.games.toLocaleString()} games` : '';
+  const kind = c.rk && c.rk !== 'regular' ? ` <small class="muted">(${esc(c.rk)})</small>` : '';
+  return `<div class="wgCard"><span class="avatar p0">${c.av ? `<img class="wgAv" src="${esc(c.av)}" alt="${esc([...c.u][0] || '?')}">` : esc([...c.u][0] || '?')}</span>
+    <div><div class="wgName">${flagOf(c.cc)} ${c.title ? `<b class="wgTitle" title="${esc(c.titleName || '')}">${esc(c.title)}</b> ` : ''}${esc(c.u)}</div>
+    <div class="muted">${c.r ? `${esc(wgLexicon() || 'Rating')}: <b class="wgRating">${c.r}</b>${kind}` : `No ${esc(wgLexicon())} rating yet`}</div>
+    ${rec ? `<div class="muted">${rec}${c.avg ? ` · avg ${c.avg}` : ''}</div>` : ''}</div></div>`;
+}
+// Tell the room when this phone's link changes while seated.
+function wgSync() { paintWgRow(); if (s && s.you >= 0) ws.send({ t: 'woogles', woogles: wgLink()?.token || '' }); }
+async function wooglesSheet() {
+  const l = wgLink(), p = wgPending();
+  if (l) {
+    openModal(`<h3>Woogles.io account</h3><div id="wgBody">${wgCard({ u: l.u })}</div>
+      <p class="muted" style="margin:0">Your avatar, flag, title and woogles.io rating show on the TV and the other player's phone. Games here don't count on woogles.io.</p>
+      <div class="menuList"><a class="btn" href="${wooglesProfileURL(l.u)}" target="_blank" rel="noopener">View on woogles.io ↗</a>
+      <button class="btn danger" id="wgUnlink">Unlink this phone</button></div>`);
+    $('#mbody').querySelector('#wgUnlink').onclick = () => { localStorage.removeItem('wt_woogles'); closeModal(null); wgSync(); toast('Unlinked'); };
+    try {
+      const j = await wgPost('me', { token: l.token, lexicon: wgLexicon() });
+      if (j.username !== l.u) { localStorage.setItem('wt_woogles', JSON.stringify({ ...l, u: j.username })); paintWgRow(); }
+      const b = document.querySelector('#wgBody'); if (b) b.innerHTML = wgCard(j.card);
+    } catch (e) {
+      if (e.status === 401) { localStorage.removeItem('wt_woogles'); wgSync(); }
+      const b = document.querySelector('#wgBody'); if (b) b.insertAdjacentHTML('beforeend', `<small class="muted">${esc(e.message)}</small>`);
+    }
+    return;
+  }
+  if (p) { wgVerifySheet(p); return; }
+  openModal(`<h3>Link your woogles.io account</h3>
+    <p class="muted" style="margin:0">Show your avatar, flag, title and woogles.io rating on the TV. You'll prove the account is yours by adding a short code to your woogles.io profile. No password needed, and games here don't count on woogles.io.</p>
+    <form id="wgForm" class="field">woogles.io username <input id="wgUser" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username" value="${esc(localStorage.getItem('wt_woogles_last') || '')}"></form>
+    <small class="muted" id="wgMsg"></small>
+    <button class="btn primary" id="wgNext">Next</button>`);
+  const body = $('#mbody'), go = async (e) => {
+    e?.preventDefault();
+    const u = body.querySelector('#wgUser').value.trim(); if (!u) return;
+    const btn = body.querySelector('#wgNext'); btn.disabled = true; body.querySelector('#wgMsg').textContent = 'Looking…';
+    try {
+      const j = await wgPost('start', { username: u, lexicon: wgLexicon() });
+      localStorage.setItem('wt_woogles_last', j.username);
+      const pend = { id: j.id, u: j.username, nonce: j.nonce, code: j.code, expires: j.expires, card: j.card };
+      localStorage.setItem('wt_woogles_pending', JSON.stringify(pend)); paintWgRow();
+      wgVerifySheet(pend);
+    } catch (err) { body.querySelector('#wgMsg').textContent = err.message; btn.disabled = false; }
+  };
+  body.querySelector('#wgForm').onsubmit = go; body.querySelector('#wgNext').onclick = go;
+  body.querySelector('#wgUser').focus();
+}
+function wgVerifySheet(p) {
+  openModal(`<h3>Is this you?</h3>${wgCard(p.card || { u: p.u })}
+    <ol class="wgSteps">
+      <li>Open <a href="https://woogles.io/settings/personal" target="_blank" rel="noopener">your woogles.io settings ↗</a> (Personal info), logged in as <b>${esc(p.u)}</b></li>
+      <li>Add this code anywhere in <b>About me</b> and save:<div class="wgCode"><code>${esc(p.code)}</code><button class="btn" id="wgCopy" type="button">Copy</button></div></li>
+      <li>Come back and tap <b>Check</b>. Then you can delete the code.</li>
+    </ol>
+    <small class="muted" id="wgMsg">The code works for 30 minutes.</small>
+    <button class="btn primary" id="wgCheck">Check</button>
+    <button class="btn" id="wgCancel">Start over</button>`);
+  const body = $('#mbody');
+  body.querySelector('#wgCopy').onclick = async () => { try { await navigator.clipboard.writeText(p.code); toast('Copied'); } catch { toast('Copy it by hand: ' + p.code); } };
+  body.querySelector('#wgCancel').onclick = () => { localStorage.removeItem('wt_woogles_pending'); paintWgRow(); wooglesSheet(); };
+  body.querySelector('#wgCheck').onclick = async () => {
+    const btn = body.querySelector('#wgCheck'); btn.disabled = true; body.querySelector('#wgMsg').textContent = 'Checking your woogles.io profile…';
+    try {
+      const j = await wgPost('verify', { id: p.id, nonce: p.nonce, lexicon: wgLexicon() });
+      localStorage.setItem('wt_woogles', JSON.stringify({ token: j.token, id: j.id, u: j.username }));
+      localStorage.removeItem('wt_woogles_pending');
+      const name = $('#name'); if (!name.value.trim()) { name.value = j.username.slice(0, 16); localStorage.setItem('wt_name', name.value); }
+      closeModal(null); wgSync(); toast(`Linked as ${j.username}. You can remove the code from your profile now.`, 'good');
+    } catch (err) {
+      if (err.status === 410 || err.status === 400) { localStorage.removeItem('wt_woogles_pending'); paintWgRow(); }
+      body.querySelector('#wgMsg').textContent = err.message + (err.status === 409 ? ' (Accounts of under-18s keep About me private, so they can\'t be linked this way.)' : '');
+      btn.disabled = false;
+    }
+  };
+}
+
 // Music on the TV: the room's settings, shared by everyone in the game (and the TV's own menu).
 const MUSIC_HELP = { always: 'Plays all the time: quieter during play, and softer still while the announcer talks.',
   breaks: 'Plays in the lobby, while the clock is paused, and after the game.', off: 'No music.' };
