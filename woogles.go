@@ -4,7 +4,7 @@ package main
 // then show their avatar, flag, title, rating and a few stats from their public woogles.io profile. Nothing is ever
 // sent to woogles.io: games here don't count there, and Woogles-TV never sees a woogles.io password.
 //
-// Proving the account is yours: the phone asks for a short code (wtv-xxxxxx), the player adds it to "About me" on
+// Proving the account is yours: the phone asks for a short code (wtv-xxxxxx), the player adds it to their "Player bio" on
 // their woogles.io profile, and the server reads their public profile and looks for it. The server then gives the
 // phone a signed link token (the woogles.io user ID plus an HMAC), which it sends with each join. No accounts are
 // stored here; the key that signs the tokens lives in the data directory (woogles-link.key).
@@ -267,7 +267,7 @@ type wgProfileResp struct {
 	AvatarURL   string `json:"avatar_url"`
 }
 
-// profile fetches a public profile by username, returning it with its "About me" text (for verifying).
+// profile fetches a public profile by username, returning it with its bio (woogles.io's "about" field, "Player bio" in its settings) for verifying.
 func (c *wooglesClient) profile(ctx context.Context, username string) (*wgProfile, string, error) {
 	var pr wgProfileResp
 	if err := c.call(ctx, "ProfileService/GetProfile", map[string]string{"username": username}, &pr); err != nil {
@@ -343,7 +343,7 @@ func (c *wooglesClient) brief(ctx context.Context, id string) (*wgBrief, error) 
 	return b, nil
 }
 
-// fetch gets a full profile by ID (current username first, then the profile), with its "About me".
+// fetch gets a full profile by ID (current username first, then the profile), with its bio.
 func (c *wooglesClient) fetch(ctx context.Context, id string) (*wgProfile, string, error) {
 	b, err := c.brief(ctx, id)
 	if err != nil {
@@ -565,7 +565,7 @@ func handleWooglesStart(w http.ResponseWriter, r *http.Request) {
 		"expires": exp.UnixMilli(), "card": p.view(wgLexicon(req.Lexicon))})
 }
 
-// POST /api/woogles/verify {id, nonce, lexicon}: reads the profile again and, if the code is in "About me", gives
+// POST /api/woogles/verify {id, nonce, lexicon}: reads the profile again and, if the code is in their Player bio, gives
 // the phone its link token.
 func handleWooglesVerify(w http.ResponseWriter, r *http.Request) {
 	if !wgGuard(w, r) {
@@ -596,7 +596,7 @@ func handleWooglesVerify(w http.ResponseWriter, r *http.Request) {
 	code := wg.verifyCode(req.ID, req.Nonce)
 	if !strings.Contains(strings.ToLower(about), code) {
 		stats.WGCodeMissing.Add(1)
-		writeJSON(w, 409, map[string]string{"error": fmt.Sprintf("%s isn't in %s's About me yet. Save it on woogles.io, then try again.", code, p.Username)})
+		writeJSON(w, 409, map[string]string{"error": fmt.Sprintf("%s isn't in %s's Player bio yet. Paste it there on woogles.io (Settings → Personal info), press Save, then try again.", code, p.Username)})
 		return
 	}
 	slog.Info("woogles account linked")

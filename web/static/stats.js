@@ -317,7 +317,7 @@
     ['C', 'Connections', [['connections', 'Connections opened'], ['peakClients', 'Most at once', true], ['peakRooms', 'Most rooms at once', true]]],
     ['V', 'Announcer voice', [['ttsRequests', 'Speech requests'], ['ttsCacheHits', 'From the cache'], ['ttsBusy', 'Too busy'], ['ttsErrors', 'Errors']]],
     ['D', 'Dictionary', [['defLookups', 'Definitions looked up'], ['defCacheHits', 'From the cache'], ['defFailures', 'Failed']]],
-    ['W', 'Woogles.io accounts', [['wgLinkStarts', 'Links started'], ['wgLinks', 'Links completed'], ['wgCodeMissing', 'Code not in About me yet'], ['gamesRecorded', 'Games added to records']]],
+    ['W', 'Woogles.io accounts', [['wgLinkStarts', 'Links started'], ['wgLinks', 'Links completed'], ['wgCodeMissing', 'Code not in Player bio yet'], ['gamesRecorded', 'Games added to records']]],
     ['O', 'Woogles.io lookups', [['wgFetches', 'Requests to woogles.io'], ['wgFailures', 'Failed'], ['wgBusy', 'Held back by our limit'], ['wgAvatars', 'Avatars served'], ['wgAvatarFails', 'Avatars failed']]],
     ['L', 'Rate limits hit', [['limitNewRoom', 'New rooms'], ['limitCodeQuery', 'Code lookups'], ['limitTTS', 'Speech'], ['limitDefine', 'Definitions'], ['limitReview', 'Review queue full'], ['limitWoogles', 'Woogles.io links'], ['limitMessages', 'Messages dropped']]],
   ];

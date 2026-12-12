@@ -55,7 +55,7 @@ type counters struct {
 	GCGDownloads   atomic.Int64 `json:"gcgDownloads"`   // game files downloaded
 	WGLinkStarts   atomic.Int64 `json:"wgLinkStarts"`   // woogles.io links: codes handed out (woogles.go)
 	WGLinks        atomic.Int64 `json:"wgLinks"`        // links completed
-	WGCodeMissing  atomic.Int64 `json:"wgCodeMissing"`  // checks where the code wasn't in About me yet
+	WGCodeMissing  atomic.Int64 `json:"wgCodeMissing"`  // checks where the code wasn't in the Player bio yet
 	WGFetches      atomic.Int64 `json:"wgFetches"`      // requests to woogles.io's profile service
 	WGFailures     atomic.Int64 `json:"wgFailures"`     // unreachable, or an answer we couldn't read
 	WGBusy         atomic.Int64 `json:"wgBusy"`         // not sent: over our own limit on woogles.io requests

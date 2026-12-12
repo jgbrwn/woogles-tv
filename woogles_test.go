@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// fakeWoogles stands in for woogles.io's API: one account, whose "About me" a test can change.
+// fakeWoogles stands in for woogles.io's API: one account, whose bio a test can change.
 type fakeWoogles struct {
 	mu    sync.Mutex
 	about string
@@ -86,7 +86,7 @@ func TestWooglesLinkFlow(t *testing.T) {
 	}
 	verify := map[string]string{"id": fakeID, "nonce": st["nonce"].(string)}
 	if code, _ := postJSON(t, handleWooglesVerify, verify); code != 409 {
-		t.Fatalf("verify without the code in About me: %d", code)
+		t.Fatalf("verify without the code in the bio: %d", code)
 	}
 	f.mu.Lock()
 	f.about = "Hi! " + strings.ToUpper(st["code"].(string)) + " thanks"

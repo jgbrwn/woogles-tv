@@ -710,7 +710,7 @@ function soundSheet() {
   sync();
 }
 // ---- woogles.io account (woogles.go) ----
-// Linking proves the account is yours with a code in your woogles.io "About me". The link lives on this phone
+// Linking proves the account is yours with a code in your woogles.io "Player bio" (Settings → Personal info). The link lives on this phone
 // (wt_woogles: the server's signed token, the user ID and username) and goes with every join. A started link
 // (wt_woogles_pending) survives switching to woogles.io and back, even if the page reloads.
 let wgOn = false;
@@ -788,9 +788,10 @@ async function wooglesSheet() {
 function wgVerifySheet(p) {
   openModal(`<h3>Is this you?</h3>${wgCard(p.card || { u: p.u })}
     <ol class="wgSteps">
-      <li>Open <a href="https://woogles.io/settings/personal" target="_blank" rel="noopener">your woogles.io settings ↗</a> (Personal info), logged in as <b>${esc(p.u)}</b></li>
-      <li>Add this code anywhere in <b>About me</b> and save:<div class="wgCode"><code>${esc(p.code)}</code><button class="btn" id="wgCopy" type="button">Copy</button></div></li>
-      <li>Come back and tap <b>Check</b>. Then you can delete the code.</li>
+      <li>Copy this code:<div class="wgCode"><code>${esc(p.code)}</code><button class="btn" id="wgCopy" type="button">Copy</button></div></li>
+      <li>Open <a href="https://woogles.io/settings/personal" target="_blank" rel="noopener">woogles.io → Settings → Personal info ↗</a>, logged in as <b>${esc(p.u)}</b></li>
+      <li>Paste the code anywhere in <b>Player bio</b>, then press <b>Save</b> at the bottom of the page</li>
+      <li>Come back here and tap <b>Check</b>. After that you can take the code out of your bio (it shows on your public profile until you do).</li>
     </ol>
     <small class="muted" id="wgMsg">The code works for 30 minutes.</small>
     <button class="btn primary" id="wgCheck">Check</button>
@@ -808,7 +809,7 @@ function wgVerifySheet(p) {
       closeModal(null); wgSync(); toast(`Linked as ${j.username}. You can remove the code from your profile now.`, 'good');
     } catch (err) {
       if (err.status === 410 || err.status === 400) { localStorage.removeItem('wt_woogles_pending'); paintWgRow(); }
-      body.querySelector('#wgMsg').textContent = err.message + (err.status === 409 ? ' (Accounts of under-18s keep About me private, so they can\'t be linked this way.)' : '');
+      body.querySelector('#wgMsg').textContent = err.message + (err.status === 409 ? ' (Accounts of under-18s keep their bio private, so they can\'t be linked this way.)' : '');
       btn.disabled = false;
     }
   };
