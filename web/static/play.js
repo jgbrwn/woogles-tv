@@ -82,6 +82,7 @@ function render(st) {
   trackLook(st);
   queueMicrotask(paintTvNote);
   const prev = s; s = st; recvAt = performance.now();
+  countLocalGame(s);
   applyTheme(s.settings.theme);
   renderReview();
   const watch = s.you < 0 && s.phase !== 'lobby' && !wantSeat;
@@ -611,11 +612,13 @@ $('#menuBtn').onclick = () => {
       ${free ? '<button class="btn primary" data-a="seat">🪑 Take an empty seat</button>' : ''}
       <button class="btn" data-a="theme">🎨 Theme: ${THEME_NAMES[s.settings.theme]}</button>
       <button class="btn" data-a="sound">${soundIcon()} Sound &amp; voice</button>
+      <button class="btn" data-a="record">📈 Your Woogles-TV record</button>
       <button class="btn" data-a="home">🏠 Home</button></div>`);
     $('#mbody').querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
       const a = b.dataset.a; closeModal(null);
       if (a === 'seat') { wantSeat = true; render(s); }
       else if (a === 'sound') soundSheet();
+      else if (a === 'record') recordSheet();
       else if (a === 'home') goHome();
       else if (a === 'theme') { const th = s.themes; const nx = th[(th.indexOf(s.settings.theme) + 1) % th.length]; applyTheme(nx); }
     });
@@ -631,6 +634,7 @@ $('#menuBtn').onclick = () => {
     <button class="btn" data-a="invite">📨 Invite / room QR</button>
     <button class="btn" data-a="theme">🎨 Theme: ${THEME_NAMES[s.settings.theme]}</button>
     <button class="btn" data-a="sound">${soundIcon()} Sound &amp; voice</button>
+    <button class="btn" data-a="record">📈 Your Woogles-TV record</button>
     ${wgOn ? `<button class="btn" data-a="woogles">🔗 Woogles.io account${wgLink() ? ': ' + esc(wgLink().u) : ''}</button>` : ''}
     ${s.seats.some((x) => x.bot) ? `<button class="btn" data-a="botspeed">🤖 Computer speed: ${BOT_SPEED_NAMES[s.settings.botSpeed || 'normal']}</button>` : ''}
     ${musicStations().length ? `<button class="btn" data-a="music">🎵 Music on TV: ${MUSIC_MODE_NAMES[musicSettings(s.settings).mode]}</button>` : ''}
@@ -646,6 +650,7 @@ $('#menuBtn').onclick = () => {
     else if (a === 'tv') linkPrompt();
     else if (a === 'sound') soundSheet();
     else if (a === 'woogles') wooglesSheet();
+    else if (a === 'record') recordSheet();
     else if (a === 'music') musicSheet();
     else if (a === 'botspeed') { const nx = nextBotSpeed(s.settings.botSpeed); ws.send({ t: 'settings', botSpeed: nx }); toast(`Computer speed: ${BOT_SPEED_NAMES[nx]}`); }
     else if (a === 'pause') ws.send({ t: s.clock.paused ? 'resume' : 'pause' });
@@ -714,7 +719,7 @@ const wgRead = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null
 const wgLink = () => (wgOn ? wgRead('wt_woogles') : null);
 function wgPending() { const p = wgRead('wt_woogles_pending'); return p && p.expires > Date.now() ? p : null; }
 async function wgPost(path, body) {
-  const r = await fetch('/api/woogles/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(path.startsWith('/') ? path : '/api/woogles/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong — try again'), { status: r.status });
   return j;
@@ -752,7 +757,7 @@ async function wooglesSheet() {
     try {
       const j = await wgPost('me', { token: l.token, lexicon: wgLexicon() });
       if (j.username !== l.u) { localStorage.setItem('wt_woogles', JSON.stringify({ ...l, u: j.username })); paintWgRow(); }
-      const b = document.querySelector('#wgBody'); if (b) b.innerHTML = wgCard(j.card);
+      const b = document.querySelector('#wgBody'); if (b) b.innerHTML = wgCard(j.card) + (j.record ? `<p class="muted wgWt">On Woogles-TV: <b>${recLine(j.record)}</b></p>` : '');
     } catch (e) {
       if (e.status === 401) { localStorage.removeItem('wt_woogles'); wgSync(); }
       const b = document.querySelector('#wgBody'); if (b) b.insertAdjacentHTML('beforeend', `<small class="muted">${esc(e.message)}</small>`);
@@ -807,6 +812,70 @@ function wgVerifySheet(p) {
       btn.disabled = false;
     }
   };
+}
+
+// ---- Woogles-TV record (records.go) ----
+// Every finished game this phone played in counts here (wt_record), linked or not, and stays on this phone. A linked
+// player's record is also kept by the server, by woogles.io account, so it follows them to any phone; that's the
+// one shown when linked.
+const REC_KEY = 'wt_record';
+function localRecord() {
+  const r = wgRead(REC_KEY) || {};
+  return { games: 0, wins: 0, losses: 0, draws: 0, points: 0, bingos: 0, high: 0, bots: {}, seen: [], ...r };
+}
+function countLocalGame(st) {
+  if (st.phase !== 'over' || st.you < 0 || !st.seats?.[st.you]) return;
+  const key = `${st.code}:${st.gameNo}`, rec = localRecord();
+  if (rec.seen.includes(key)) return;
+  const me = st.you, opp = st.seats[1 - me], score = st.seats[me].score;
+  const res = st.winner === me ? 'w' : st.winner === 1 - me ? 'l' : 'd';
+  rec.games++; rec[{ w: 'wins', l: 'losses', d: 'draws' }[res]]++;
+  rec.points += score; rec.high = Math.max(rec.high, score);
+  rec.bingos += (st.log || []).filter((m) => m.player === me && m.bingo).length;
+  if (opp?.bot && opp.level) { const t = rec.bots[opp.level] || { w: 0, l: 0, d: 0 }; t[res]++; rec.bots[opp.level] = t; }
+  rec.seen = [...rec.seen, key].slice(-300);
+  try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch {}
+}
+// The same shape as the server's record view.
+function localView() {
+  const r = localRecord();
+  return { games: r.games, wins: r.wins, losses: r.losses, draws: r.draws, hi: r.high, bots: r.bots,
+    avg: r.games ? Math.round(r.points / r.games) : 0, bpg: r.games ? Math.round(r.bingos / r.games * 100) / 100 : 0 };
+}
+const recLine = (r) => `${r.wins}–${r.losses}${r.draws ? '–' + r.draws : ''}`;
+function recordHTML(r, source) {
+  if (!r || !r.games) return `<p class="muted">No finished games yet. Games count when they're played out, won on time or resigned.</p>${source}`;
+  const pct = Math.round((r.wins + r.draws / 2) / r.games * 100);
+  const botName = (id) => (s?.bots || []).find((b) => b.id === id)?.name || id;
+  const bots = Object.entries(r.bots || {}).sort((a, b) => (s?.bots || []).findIndex((x) => x.id === a[0]) - (s?.bots || []).findIndex((x) => x.id === b[0]));
+  const row = (label, w, l, d) => `<div class="recRow"><span>${esc(label)}</span><b>${w}–${l}${d ? '–' + d : ''}</b></div>`;
+  return `<div class="recBig"><b>${recLine(r)}</b><span class="muted">${r.games.toLocaleString()} game${r.games === 1 ? '' : 's'} · ${pct}% won</span></div>
+    <div class="recStats"><div><b>${r.avg}</b><small>Average score</small></div><div><b>${(r.bpg || 0).toFixed(2)}</b><small>Bingos a game</small></div><div><b>${r.hi}</b><small>Best game</small></div></div>
+    ${bots.length ? `<div class="recList"><small class="muted">Against the computer</small>${bots.map(([id, t]) => row(botName(id), t.w, t.l, t.d)).join('')}</div>` : ''}
+    ${r.opp?.length ? `<div class="recList"><small class="muted">Against linked players</small>${r.opp.map((o) => row(o.name || 'woogles.io player', o.w, o.l, o.d)).join('')}</div>` : ''}
+    ${source}`;
+}
+async function recordSheet() {
+  const l = wgLink();
+  const localNote = wgOn ? '<small class="muted">Kept on this phone only. Link your woogles.io account to keep your record on every phone.</small>' : '<small class="muted">Kept on this phone only.</small>';
+  openModal(`<h3>Your Woogles-TV record</h3><div id="recBody">${l ? '<p class="muted">Loading…</p>' : recordHTML(localView(), localNote)}</div>
+    <div class="menuList">${l || !wgOn ? '' : '<button class="btn" id="recLink">🔗 Link woogles.io account</button>'}<button class="btn danger" id="recReset">Reset ${l ? 'my record' : 'this phone\'s record'}</button></div>`);
+  const body = $('#mbody');
+  body.querySelector('#recLink')?.addEventListener('click', () => { closeModal(null); wooglesSheet(); });
+  body.querySelector('#recReset').onclick = async () => {
+    if (!confirm(l ? `Reset ${l.u}'s Woogles-TV record on this server? This can't be undone.` : "Reset this phone's Woogles-TV record? This can't be undone.")) return;
+    if (l) { try { await wgPost('/api/records/reset', { token: l.token }); } catch (e) { toast(e.message); return; } }
+    else localStorage.removeItem(REC_KEY);
+    closeModal(null); toast('Record reset');
+  };
+  if (!l) return;
+  const box = () => document.querySelector('#recBody');
+  try {
+    const j = await wgPost('me', { token: l.token, lexicon: wgLexicon() });
+    if (box()) box().innerHTML = recordHTML(j.record, `<small class="muted">Linked as <b>${esc(j.username)}</b>: this record follows you to any phone. Games here don't count on woogles.io.</small>`);
+  } catch (e) {
+    if (box()) box().innerHTML = recordHTML(localView(), `<small class="muted">${esc(e.message)} Showing this phone's record instead.</small>`);
+  }
 }
 
 // Music on the TV: the room's settings, shared by everyone in the game (and the TV's own menu).

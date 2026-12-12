@@ -328,3 +328,17 @@ body.watching #recent { flex-grow: 1; }
 .wgCode .btn { width: auto; padding: 8px 14px; }
 #matchup .wgTag { font-size: 12px; }
 .seatBtn .wgTag { font-size: 12px; }
+
+/* Woogles-TV record (records.go) */
+.wgWt { margin: 6px 0 0; font-size: 14px; }
+.wgWt b { color: var(--ink); }
+.recBig { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 10px; }
+.recBig b { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.recStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.recStats div { background: var(--card2); border-radius: 10px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.recStats b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.recStats small { color: var(--muted); font-size: 12px; font-weight: 700; text-align: center; }
+.recList { display: flex; flex-direction: column; gap: 2px; text-align: left; margin-bottom: 10px; }
+.recList > small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 800; margin-bottom: 2px; }
+.recRow { display: flex; justify-content: space-between; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.recRow b { font-variant-numeric: tabular-nums; }

@@ -144,6 +144,7 @@ type Match struct {
 	Winner    *int      `json:"winner,omitempty"`    // forced winner seat (time/resign)
 	Extra     []MoveLog `json:"extra,omitempty"`     // penalty log entries (seat-indexed)
 	Review    *Review   `json:"review,omitempty"`    // post-game analysis (analysis.go)
+	Recorded  bool      `json:"recorded,omitempty"`  // counted in the players' Woogles-TV records (records.go)
 }
 
 type Room struct {
@@ -890,6 +891,7 @@ func (r *Room) handle(cl *Client, m inMsg) {
 		w := 1 - cl.seat
 		r.m.Winner, r.m.EndReason = &w, "resign"
 		statsGameOver("resign")
+		r.recordGameLocked()
 		r.preview = nil
 		r.eventLocked(map[string]any{"t": "event", "kind": "resign", "seat": cl.seat})
 		r.broadcastLocked()
@@ -1043,6 +1045,7 @@ func (r *Room) afterMoveLocked(kind string, seat int) {
 			c.Running = r.seatOnTurn()
 		}
 	}
+	r.recordGameLocked() // a no-op unless the game just ended (after the clock's penalties, so the scores are final)
 	r.eventLocked(map[string]any{"t": "event", "kind": kind, "seat": seat})
 	r.broadcastLocked()
 	r.maybeBotLocked()
@@ -1068,6 +1071,7 @@ func (r *Room) timeLossLocked(loser int) {
 	}
 	r.m.Winner, r.m.EndReason = &winner, "time"
 	statsGameOver("time")
+	r.recordGameLocked()
 	r.preview = nil
 	r.eventLocked(map[string]any{"t": "event", "kind": "timeout", "seat": loser})
 	r.broadcastLocked()
@@ -1342,6 +1346,7 @@ type seatView struct {
 	RackCount int     `json:"rackCount"`
 	Rack      string  `json:"rack,omitempty"` // revealed at game end
 	WG        *wgView `json:"wg,omitempty"`   // linked woogles.io account (woogles.go)
+	WT        *wtView `json:"wt,omitempty"`   // their Woogles-TV record, if linked (records.go)
 }
 
 type clockView struct {
@@ -1367,6 +1372,7 @@ func (r *Room) stateFor(cl *Client) map[string]any {
 				seats[i].Level = botLevelFor(s)
 			} else {
 				seats[i].WG = wg.view(s.Woogles, r.lexiconLocked())
+				seats[i].WT = recordView(s.Woogles, false)
 			}
 		}
 		seats[i].Connected = r.seatConnected(i)
@@ -1383,6 +1389,9 @@ func (r *Room) stateFor(cl *Client) map[string]any {
 		"t": "state", "code": r.Code, "phase": phase, "settings": r.settings,
 		"lexicons": Lexicons, "timeOptions": TimeOptions, "themes": Themes, "bots": botLevelViews, "tvs": r.tvCount(), "tvVoice": r.tvVoiceLocked(),
 		"seats": seats, "you": cl.seat, "role": cl.role, "gameNo": r.gameNo, "joinUrl": r.joinURL(), "analysis": analysisOn(),
+	}
+	if h := r.headToHeadLocked(); h != nil {
+		st["h2h"] = h // seat 0's record against seat 1 (both linked)
 	}
 	if rv := r.reviewViewLocked(cl); rv != nil {
 		st["review"] = rv

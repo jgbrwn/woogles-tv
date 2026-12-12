@@ -247,8 +247,21 @@ function paintVersus(s) {
     : `Woogles.io ratings favour ${esc(seats[ew > 0.5 ? 0 : 1].name)}: ${Math.round(Math.max(ew, 1 - ew) * 100)}%`;
   box.innerHTML = `<div class="vsTitle">woogles.io · ${esc(s.settings.lexicon)}</div><div class="vsGrid">${head[0]}<span></span>${head[1]}` +
     rows.map(([label, f]) => `<span class="vsV">${seats[0].wg ? f(w[0]) : ''}</span><span class="vsLabel">${label}</span><span class="vsV">${seats[1].wg ? f(w[1]) : ''}</span>`).join('') +
-    `</div>${fav ? `<div class="vsFav">${fav}</div>` : ''}`;
+    `</div>${fav ? `<div class="vsFav">${fav}</div>` : ''}` + wtVersus(s);
   box.classList.remove('hidden');
+}
+
+// The same card's "On Woogles-TV" part: linked players' records from games here, and their head-to-head.
+function wtVersus(s) {
+  const seats = s.seats, t = seats.map((x) => x.wt);
+  if (!t.some(Boolean) && !s.h2h) return '';
+  const rec = (x) => x ? `${x.wins}–${x.losses}${x.draws ? '–' + x.draws : ''}` : '–';
+  const rows = [['Record', rec], ['Average score', (x) => x ? x.avg : '–'], ['Best game', (x) => x ? x.hi : '–']];
+  const cell = (i, f) => (seats[i].wg ? f(t[i]) : '');
+  let html = `<div class="vsTitle vsSub">On Woogles-TV</div><div class="vsGrid">` +
+    rows.map(([label, f]) => `<span class="vsV">${cell(0, f)}</span><span class="vsLabel">${label}</span><span class="vsV">${cell(1, f)}</span>`).join('');
+  if (s.h2h) html += `<span class="vsV vsH2H">${s.h2h.w}</span><span class="vsLabel">Head to head${s.h2h.d ? ` · ${s.h2h.d} drawn` : ''}</span><span class="vsV vsH2H">${s.h2h.l}</span>`;
+  return html + '</div>';
 }
 
 function paintStill(s) {

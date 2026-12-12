@@ -229,6 +229,7 @@ func main() {
 	mux.HandleFunc("POST /api/woogles/verify", handleWooglesVerify)
 	mux.HandleFunc("POST /api/woogles/me", handleWooglesMe)
 	mux.HandleFunc("GET /api/woogles/avatar/{id}", handleWooglesAvatar)
+	mux.HandleFunc("POST /api/records/reset", handleRecordsReset)
 	if h := publicStatsHandler(); h != nil {
 		mux.HandleFunc("GET /api/stats", h)
 	}
@@ -334,6 +335,7 @@ func main() {
 		os.Exit(1)
 	}
 	initWoogles(*data)
+	loadRecords(*data)
 	startupStepTo("rooms", "Restoring saved games", "")
 	if err := loadRooms(filepath.Join(*data, "rooms")); err != nil {
 		slog.Error("load rooms", "err", err)

@@ -616,7 +616,8 @@ func handleWooglesMe(w http.ResponseWriter, r *http.Request) {
 		wgError(w, err, "That woogles.io account is gone")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"id": p.ID, "username": p.Username, "card": p.view(wgLexicon(req.Lexicon))})
+	writeJSON(w, 200, map[string]any{"id": p.ID, "username": p.Username, "card": p.view(wgLexicon(req.Lexicon)),
+		"record": recordView(&WooglesLink{ID: p.ID}, true)})
 }
 
 // GET /api/woogles/avatar/{id}: a linked player's avatar, fetched from woogles.io's image host and kept with the
